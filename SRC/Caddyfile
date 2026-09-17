@@ -1,17 +1,17 @@
 # APK.audio — the WebPortal gateway. ONE origin for the editor, the OS, the bus
 # and DockTor, so no page has to guess which server it is talking to.
-#     docker compose -f 'APK:PODS/POD:APK/APK:audio:WebPortal/Docker/docker-compose.yml' up
+#     docker compose -f 'APK:PODS/POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml' up
 # (which includes this stack, APK:web:Gateway, and the three it routes to).
 # Then open https://apk.local/ (FrontEnd) or https://apk.local/APK:OS/ (the OS).
 #
 # WHY IT EXISTS. Two servers answered `/api/tree`, `/api/frame` and `/api/config`
 # with different query shapes: the Rust orchestrator (the WYSIWYG editor's API)
-# and APK:OS/server.py (the OS's, where `?display=` is the whole question). Each
+# and APK:web:OsApi/SRC/server.py (the OS's, where `?display=` is the whole question). Each
 # expected to BE the page's origin, so an origin could serve one or the other and
 # never both. Each now owns a prefix and this file routes on it (PLAN-3314.01):
 #     /api/frames/*   the orchestrator (later its own frames-api container)
 #     /api/os/*       os-api (APK:web:OsApi) — server.py, which folds /api/os/x back to /api/x
-#     /mqtt           the WebPortal's broker, WebSocket listener
+#     /mqtt           the portal broker (DATABUS:Broker:MQTT), WebSocket listener
 #     /manager/*      DockTor, and only with credentials
 #     everything else web-static (APK:web:Static) — nginx over FrontEnd, OS and the static Softapps
 # and a SECOND SITE, `apk-sound.local`, for the frames that make sound: web-static
