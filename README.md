@@ -7,7 +7,7 @@ It gives the editor, the OS, the bus and DockTor **one origin**, so no page gues
 |---|---|---|
 | `/api/frames/*` | orchestrator, agent #25 on the BareMetal node (`APK_FRAMES_UPSTREAM`, default `host.docker.internal:8000`) | writes |
 | `/api/os/*` | `os-api:8080` — [APK:web:OsApi](../APK:web:OsApi/) | writes |
-| `/mqtt` | `broker:9001` — the WebPortal's broker | — |
+| `/mqtt` | `broker:9001` — the portal broker (`Portal-Broker`, POD:databus) | — |
 | `/manager/*` | DockTor (`APK_MANAGER_UPSTREAM`, default `host.docker.internal:8765`) | everything |
 | `/api/*` (legacy, unprefixed) | `os-api:8080` | writes |
 | everything else | `web-static:80` — [APK:web:Static](../APK:web:Static/) | — |
@@ -18,8 +18,9 @@ It gives the editor, the OS, the bus and DockTor **one origin**, so no page gues
 
 | | |
 |---|---|
-| **Recipe** | `Docker/Dockerfile`, `Docker/Caddyfile`, `Docker/docker-compose.yml`, `Docker/docker-compose.host.yml` |
-| **Build context** | `Docker/` itself (one text file; no repo-root context, no ignore file needed) |
+| **Recipe** | `Docker/Dockerfile`, `Docker/docker-compose.yml`, `Docker/docker-compose.host.yml` |
+| **Source** | `SRC/` (this repository — https://github.com/LikeDotAudio/APK.audio.Docker.APK.web.Gateway.git) — `SRC/Caddyfile`, the routes, baked into the image |
+| **Build context** | the stack root (`Docker/` + `SRC/`; no repo-root context, no ignore file needed) |
 | **Publishes** | `${APK_GATEWAY_BIND:-127.0.0.1}:${APK_GATEWAY_PORT:-443}` → 443, `tls internal` for `apk.local` and `apk-sound.local` |
 | **Volume** | `apkaudio_gateway-data` — the local CA `tls internal` mints |
 
@@ -27,11 +28,11 @@ It gives the editor, the OS, the bus and DockTor **one origin**, so no page gues
 last block of the Caddyfile. It serves only `/api/os/*` (reads open, writes guarded) and web-static — no `/api/frames`,
 `/mqtt` or `/manager` — so the shell can frame Midi, Mixer, the hidden sound host and the Sampler in **another renderer
 process** and replace a frame that stops answering. The shell derives the name (`apk.<rest>` ⇒ `apk-sound.<rest>`,
-`APK:OS/Apps/Web/sound-site`), so both must resolve and the local CA must be trusted for both; an untrusted certificate
+`APK:web:Static/SRC/APK:OS/Apps/Web/sound-site`), so both must resolve and the local CA must be trusted for both; an untrusted certificate
 shows up as a blank Midi window. Every response on both sites carries `Origin-Agent-Cluster: ?1`.
 Each site is assembled from the snippets at the top of that file (`local_site`, `guard_writes`, `os_api`,
 `web_static`), so the second origin imports the same guard and upstreams instead of restating them.
-Started with the WebPortal, which `include:`s this stack. PLAN-3314.01.
+Started with the portal broker (`POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml`), which `include:`s this stack. PLAN-3314.01.
 
 ---
 

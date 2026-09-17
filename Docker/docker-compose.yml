@@ -1,10 +1,11 @@
 # APK:web:Gateway — Caddy: the web tier's ONE published port.
 #     docker compose -f 'APK:PODS/POD:APK/APK:web:Gateway/Docker/docker-compose.yml' up -d --build
-# Normally started WITH the WebPortal, which includes this file:
-#     docker compose -f 'APK:PODS/POD:APK/APK:audio:WebPortal/Docker/docker-compose.yml' up -d
-# Routes and the reasons for them are in the Caddyfile beside this file.
+# Normally started WITH the portal broker, which includes this file:
+#     docker compose -f 'APK:PODS/POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml' up -d
+# Routes and the reasons for them are in SRC/Caddyfile.
 # PATHS: relative paths resolve against THIS file's directory; the build context
-# is this folder, because the image is Caddy plus one text file.
+# is the stack root (`..`: Docker/ and SRC/), because the image is Caddy plus
+# one text file.
 #
 # ⚠️ SECURITY: loopback by default, like every other published port in this
 #    repository. The gateway is the first thing here that COULD face a LAN
@@ -22,8 +23,8 @@ name: apk-audio
 services:
   gateway:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: Docker/Dockerfile   # relative to the context
     image: portal-gateway:local
     container_name: Portal-Gateway
     restart: unless-stopped

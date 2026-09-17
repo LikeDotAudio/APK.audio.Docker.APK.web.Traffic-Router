@@ -1,8 +1,9 @@
 # APK.audio — gateway image: Caddy and this stack's Caddyfile, nothing else.
 #   docker compose -f 'APK:PODS/POD:APK/APK:web:Gateway/Docker/docker-compose.yml' build
-# ⚠️ The build context is THIS FOLDER (`context: .`), not the repo root: the
-#    image needs one text file, and a repo-root context would ship the whole
-#    checkout to the daemon to copy it. Nothing here needs a .dockerignore.
+# ⚠️ The build context is THIS STACK'S ROOT (`context: ..`), not the repo root:
+#    the image needs one text file, SRC/Caddyfile, and a repo-root context would
+#    ship the whole checkout to the daemon to copy it. The stack root holds
+#    Docker/, SRC/ and a README, so nothing here needs a .dockerignore.
 #
 # Baked in, not bind-mounted: the Caddyfile turns the admin API off, so the
 # routes change by rebuild and never by a live POST — and an image that carries
@@ -10,7 +11,7 @@
 
 FROM caddy:2-alpine
 
-COPY Caddyfile /etc/caddy/Caddyfile
+COPY SRC/Caddyfile /etc/caddy/Caddyfile
 
 # Fail the BUILD on a Caddyfile that does not parse, not the first `up`. The
 # placeholders are read at run time, so a missing variable is not an error here.
