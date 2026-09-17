@@ -1,0 +1,241 @@
+# APK.audio — the WebPortal gateway. ONE origin for the editor, the OS, the bus
+# and DockTor, so no page has to guess which server it is talking to.
+#     docker compose -f 'APK:PODS/POD:APK/APK:audio:WebPortal/Docker/docker-compose.yml' up
+# (which includes this stack, APK:web:Gateway, and the three it routes to).
+# Then open https://apk.local/ (FrontEnd) or https://apk.local/APK:OS/ (the OS).
+#
+# WHY IT EXISTS. Two servers answered `/api/tree`, `/api/frame` and `/api/config`
+# with different query shapes: the Rust orchestrator (the WYSIWYG editor's API)
+# and APK:OS/server.py (the OS's, where `?display=` is the whole question). Each
+# expected to BE the page's origin, so an origin could serve one or the other and
+# never both. Each now owns a prefix and this file routes on it (PLAN-3314.01):
+#     /api/frames/*   the orchestrator (later its own frames-api container)
+#     /api/os/*       os-api (APK:web:OsApi) — server.py, which folds /api/os/x back to /api/x
+#     /mqtt           the WebPortal's broker, WebSocket listener
+#     /manager/*      DockTor, and only with credentials
+#     everything else web-static (APK:web:Static) — nginx over FrontEnd, OS and the static Softapps
+# and a SECOND SITE, `apk-sound.local`, for the frames that make sound: web-static
+# and os-api's reads only, so a stuck Sampler runs in another process than the
+# desktop (PLAN-3315.01, the last block of this file).
+# Every upstream is an APK_*_UPSTREAM variable with the compose-network name as
+# its default, so the host-networking overlay can re-point one without an edit
+# here (APK:web:Gateway/Docker/docker-compose.host.yml).
+# Only this service publishes a host port for the browser. The broker's
+# WebSocket used to be published on 9003 while every page guessed 9001, which
+# is Storage-Broker's port in POD:database: the shell worked because SOME
+# broker was there. Same-origin `/mqtt` cannot land on the wrong one.
+#
+# ⚠️ AUTH IS AT THE DOOR, BECAUSE NOTHING BEHIND IT HAS ANY. `POST
+#    /api/frames/save` writes panel files, server.py's POST/PUT routes write
+#    Artifacts, bench programs and GANTT projects and start build tasks, and
+#    DockTor holds docker.sock. Every non-reading method on any path and every
+#    request under /manager/ needs the bench credential below. Reads stay open,
+#    because the static site publishes the same answers as files anyway.
+# ⚠️ THE DEFAULT CREDENTIAL IS A LOCK, NOT A PASSWORD. The hash below was made
+#    from 48 random bytes that were then thrown away, so until
+#    APK_GATEWAY_PASSWORD_HASH is set every write is refused with 401. Mint one:
+#        docker run --rm caddy:2-alpine caddy hash-password
+#    and pass it through the environment — never commit a real one here. In a
+#    compose `.env` or shell export, each `$` of the hash is `$$`.
+
+{
+	# The container cannot install a root CA into a host trust store, and
+	# trying is a startup warning per boot. Trust `tls internal` by hand, or
+	# put a real certificate in front.
+	skip_install_trust
+	# No admin API: this config changes by rebuild, never by a live POST.
+	admin off
+	# Only 443 is published; a redirect listener on 80 would be a door to
+	# nowhere.
+	auto_https disable_redirects
+}
+
+# ---- the pieces every site is assembled from ------------------------------
+# SNIPPETS, SO A SECOND ORIGIN IS A FEW `import` LINES AND NOT A COPY. The sound
+# site (PLAN-3315.01, the block at the end of this file) needs the same door
+# policy, the same credential and the same two upstreams as the shell's site;
+# written out twice, the first upstream or guard that changes in one block and
+# not the other is a write left open on the origin nobody was looking at.
+
+# Credentials for every write. One snippet so no two guards can drift apart.
+(bench_credentials) {
+	{$APK_GATEWAY_USER:apk} {$APK_GATEWAY_PASSWORD_HASH:$2a$14$IBXyjYizXqFKuzBCGOdkheRl7uZPLzrBmff/dNBQzNp0f98IOCBkG}
+}
+
+# How every site here answers: `tls internal` explicitly, because a .local name
+# has no public CA to ask.
+#
+# `Origin-Agent-Cluster: ?1` ON EVERY RESPONSE OF EVERY SITE (PLAN-3315.01). The
+# sound site's frames are kept out of the shell's renderer process by being on
+# another SITE; this header is the second layer — it asks the browser to key
+# its agent cluster by ORIGIN rather than by site, so a page never shares an
+# event loop with anything that is not exactly its own origin, and
+# `document.domain` cannot stitch two back together. It has to be on both
+# sites: a browser settles the keying from the first response an origin
+# serves, and the shell is the one being protected. `>` defers the set until
+# the upstream has answered, so nginx or server.py cannot drop it.
+(local_site) {
+	tls internal
+	encode zstd gzip
+	header >Origin-Agent-Cluster "?1"
+}
+
+# Reads are open; EVERY other method, on any path, is a write and needs the
+# credential. Matched on METHOD rather than listing routes, so a sixth write
+# route added to either server — or a PUT to a path that happens to reach a
+# backend, like the GANTT save below — is guarded the day it lands, not the day
+# somebody remembers this file. OPTIONS stays open for CORS preflight, and the
+# `/mqtt` upgrade is a GET. A write aimed at web-static would have been nginx's
+# 405 anyway; now it is a 401 first.
+(guard_writes) {
+	@writes {
+		not method GET HEAD OPTIONS
+	}
+	basic_auth @writes {
+		import bench_credentials
+	}
+}
+
+# The OS's API: server.py in os-api. Path kept whole — server.py folds
+# /api/os/x to /api/x itself, so a hand-run server answers the same URLs this
+# gateway sends.
+(os_api) {
+	handle /api/os/* {
+		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080}
+	}
+}
+
+# The static trees: nginx in web-static. A site's catch-all, so import it last.
+(web_static) {
+	handle {
+		reverse_proxy {$APK_STATIC_UPSTREAM:web-static:80}
+	}
+}
+
+# ---- the shell's site ---------------------------------------------------------
+# `apk.local` is what the bench resolves; override APK_SITE_ADDRESS for any
+# other name.
+{$APK_SITE_ADDRESS:apk.local} {
+	import local_site
+	import guard_writes
+
+	# DockTor is docker.sock with a web page on it: all of it, reads included.
+	basic_auth /manager* {
+		import bench_credentials
+	}
+
+	# THE ONE WRITE THAT IS NOT UNDER /api/. The GANTT editor saves with a PUT
+	# to its own file name, so the request arrives as
+	# `/APK:Softapps/TIME/GANTT/<project>.json` — a path the static catch-all
+	# would hand to nginx, which answers 405 and the save is lost. server.py's
+	# do_PUT is the handler for exactly that path, so the PUT goes to os-api,
+	# behind the same credential as every other write (guard_writes, above).
+	# Caddy matches the unescaped path, so the `%3A` spelling lands here too.
+	# ⚠️ The path is server.py's GANTT_PROJECTS_ROOT, kept in step with it — and
+	#    that folder is stale: the Softapp is `APK:Softapps/TIME.gantt/` now, so
+	#    an editor served from there PUTs a path do_PUT refuses. Move both
+	#    together when server.py is fixed.
+	@gantt_saves {
+		method PUT
+		path /APK:Softapps/TIME/GANTT/*
+	}
+	handle @gantt_saves {
+		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080}
+	}
+
+	# ---- the editor's API: the orchestrator -------------------------------
+	# Path kept whole — the orchestrator nests its router AT /api/frames.
+	# The node runs it on the HOST network (BareMetal agent #25), so it is reached
+	# through the host gateway, and it must bind somewhere a bridge can reach:
+	# its loopback default is not. Point APK_FRAMES_UPSTREAM at a frames-api
+	# container once that exists.
+	handle /api/frames/* {
+		reverse_proxy {$APK_FRAMES_UPSTREAM:host.docker.internal:8000}
+	}
+
+	# ---- the OS's API: server.py in os-api --------------------------------
+	import os_api
+
+	# ---- the bus ------------------------------------------------------------
+	# The broker's WebSocket listener. The Upgrade is proxied as-is; Caddy needs
+	# no WebSocket switch for it.
+	handle /mqtt {
+		reverse_proxy {$APK_MQTT_UPSTREAM:broker:9001}
+	}
+
+	# ---- DockTor ------------------------------------------------------------
+	# handle_path, because the manager answers at its own root and its client asks
+	# for assets relative to /manager/ — the trailing slash is what makes that
+	# resolve, exactly as server.py's MANAGER_MOUNT redirect says.
+	# DockTor runs on the host network bound to loopback, which a bridge cannot
+	# reach: until it binds the docker bridge, this answers 502 BEHIND the auth.
+	redir /manager /manager/ 308
+	handle_path /manager/* {
+		reverse_proxy {$APK_MANAGER_UPSTREAM:host.docker.internal:8765}
+	}
+
+	# ---- the sound site: NOT HERE, it is the next address block -------------
+
+	# ---- the editor's SNAPSHOTS: files under /api/, not routes --------------
+	# FrontEnd/index.html falls back to `./api/tree.json` when /api/frames/tree
+	# does not answer — the very case the gateway sees whenever the orchestrator
+	# is down — and that file (and `api/grabbag`) is in APK:FrontEnd, which
+	# web-static serves. Without these two lines the legacy block below sends
+	# them to server.py, which 404s, and the editor loses its snapshot banner
+	# for a blank page. Exact paths outrank `/api/*` in Caddy's sort.
+	handle /api/tree.json {
+		reverse_proxy {$APK_STATIC_UPSTREAM:web-static:80}
+	}
+	handle /api/grabbag {
+		reverse_proxy {$APK_STATIC_UPSTREAM:web-static:80}
+	}
+
+	# ---- legacy /api/* ------------------------------------------------------
+	# Callers that still say `/api/x` without a prefix: panel JSON under
+	# Gui_Frames (`"endpoint": "/api/poke"`, `/api/discovery/sweep`), the
+	# NETWORKING and TIME Softapps (`/api/netgear`, `/api/time`) and NetBox's
+	# `/api/netbox/config`. Every one of them is a server.py route, and none of
+	# the three colliding names is among them — so they go to os-api rather than
+	# 404. The editor's old `/api/tree` lands here too and gets the OS's answer,
+	# which is the point of the rename: nothing should still be asking.
+	handle /api/* {
+		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080}
+	}
+
+	# ---- everything else: the static trees ----------------------------------
+	import web_static
+}
+
+# ---- the sound site -----------------------------------------------------------
+# ANOTHER SITE, NOT A PATH AND NOT A SUBDOMAIN (PLAN-3315.01). The shell frames
+# Midi, Mixer, the hidden sound host and the sound Softapps from
+# `OS.soundSiteOrigin()` (APK:OS/Apps/Web/sound-site) so a worklet or a pad
+# handler that spins runs in another renderer process than the desktop, and the
+# desktop's watchdog is still free to notice and replace the frame. Browsers
+# split processes by SITE — scheme plus registrable domain — so a
+# `handle /sound/*` above, a second port, or `sound.apk.local` would all land
+# back in the shell's process. `apk-sound.local` beside `apk.local` is two
+# registrable names, and sound-site.js derives exactly that: `apk.<rest>` ⇒
+# `apk-sound.<rest>`, same scheme and port. Rename one, rename the other (or set
+# `localStorage['apkos.soundSite']` on the bench).
+#
+# The SAME trees on the same paths, because sound-site.js moves only the origin:
+# web-static for the pages and the Sampler's bundles, os-api for
+# `/api/os/sound-modules` (the pages fall back to the snapshot when it is down)
+# and the Midi analyzer's `/api/os/fs`. And nothing else on purpose: no
+# `/api/frames`, no `/mqtt`, no `/manager`. A sound page has no broker of its own
+# — the shell publishes for it over the frame's MessageChannel — so a socket or
+# a panel write reachable from this name would be a door only the frames were
+# supposed to be behind. Writes need the credential here as on the shell's site.
+#
+# The name must resolve for the browser as `apk.local` does, and `tls internal`
+# mints it its own certificate from the same local CA: trust that CA once and
+# both names are trusted. A browser that has NOT trusted it refuses the frame
+# silently — the window stays blank and the watchdog restarts it — so a blank
+# Midi window on a new bench is the certificate before it is anything else.
+{$APK_SOUND_SITE_ADDRESS:apk-sound.local} {
+	import local_site
+	import guard_writes
+	import os_api
+	import web_static
+}

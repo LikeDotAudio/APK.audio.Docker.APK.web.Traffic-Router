@@ -1,0 +1,64 @@
+# APK:web:Gateway — Caddy: the web tier's ONE published port.
+#     docker compose -f 'APK:PODS/POD:APK/APK:web:Gateway/Docker/docker-compose.yml' up -d --build
+# Normally started WITH the WebPortal, which includes this file:
+#     docker compose -f 'APK:PODS/POD:APK/APK:audio:WebPortal/Docker/docker-compose.yml' up -d
+# Routes and the reasons for them are in the Caddyfile beside this file.
+# PATHS: relative paths resolve against THIS file's directory; the build context
+# is this folder, because the image is Caddy plus one text file.
+#
+# ⚠️ SECURITY: loopback by default, like every other published port in this
+#    repository. The gateway is the first thing here that COULD face a LAN
+#    safely — every write needs the bench credential — but only once
+#    APK_GATEWAY_PASSWORD_HASH is set; until then writes are locked, not open.
+#    Widen with APK_GATEWAY_BIND=0.0.0.0 deliberately, never by editing this.
+# ⚠️ WRITES ARE REFUSED UNTIL A HASH IS SET (see the Caddyfile). Mint one with
+#        docker run --rm caddy:2-alpine caddy hash-password
+#    and export it; in a compose `.env` beside this file, write each `$` as `$$`.
+
+# ONE PROJECT WITH THE REST (`apk-audio`): `os-api`, `web-static` and `broker`
+# are names on the shared `apk-audio_default` network.
+name: apk-audio
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: portal-gateway:local
+    container_name: Portal-Gateway
+    restart: unless-stopped
+    ports:
+      - "${APK_GATEWAY_BIND:-127.0.0.1}:${APK_GATEWAY_PORT:-443}:443"
+    # The two upstreams that are NOT containers on this network: the orchestrator
+    # (agent #25 on the host-networked BareMetal node) and DockTor. Both are
+    # reached through the host's bridge gateway, which only answers for a process
+    # bound somewhere other than loopback — see the Caddyfile.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Pass-through only: a variable left unset here stays unset in the container,
+    # so the Caddyfile's own default applies. `- NAME=${NAME:-}` would set it to
+    # "" instead, and Caddy treats an empty variable as a value — an empty
+    # password hash refuses to parse and the gateway does not start.
+    environment:
+      - APK_SITE_ADDRESS
+      # The sound site's name (default `apk-sound.local`). Must stay the
+      # `apk-sound.` sibling of APK_SITE_ADDRESS, which is what the shell derives
+      # — see the last block of the Caddyfile.
+      - APK_SOUND_SITE_ADDRESS
+      - APK_GATEWAY_USER
+      - APK_GATEWAY_PASSWORD_HASH
+      - APK_FRAMES_UPSTREAM
+      - APK_OS_UPSTREAM
+      - APK_MQTT_UPSTREAM
+      - APK_STATIC_UPSTREAM
+      - APK_MANAGER_UPSTREAM
+    volumes:
+      # `tls internal` mints a local CA and keeps it here. Without a volume every
+      # recreate is a new CA, and a browser that trusted the last one refuses.
+      - type: volume
+        source: gateway-data
+        target: /data
+
+volumes:
+  gateway-data:
+    name: apkaudio_gateway-data

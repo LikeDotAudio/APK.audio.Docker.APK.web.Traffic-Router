@@ -1,0 +1,15 @@
+# APK:web:Gateway — host-networking overlay. Always AFTER
+# APK:audio:WebPortal/Docker/docker-compose.host.yml (launch.py passes both).
+#
+# The gateway STAYS on the bridge — it needs the `os-api` and `web-static` names
+# and publishes its one port — but that overlay moves the broker onto the host
+# stack, where `broker` stops resolving. So `/mqtt` goes to the host instead. The
+# host broker uses the authenticated mosquitto.conf; a browser on the bus then
+# needs the credential the retained-config override supplies.
+# ⚠️ 9001 ON THE HOST is also what Storage-Broker publishes. Two brokers cannot
+#    both listen there; this overlay does not settle which one it reaches.
+
+services:
+  gateway:
+    environment:
+      - APK_MQTT_UPSTREAM=host.docker.internal:9001
