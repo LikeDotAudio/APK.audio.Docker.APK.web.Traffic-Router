@@ -1,5 +1,5 @@
-# APK:web:Gateway — Caddy: the web tier's ONE published port.
-#     docker compose -f 'APK:PODS/POD:APK/APK:web:Gateway/Docker/docker-compose.yml' up -d --build
+# APK:web:Traffic-Router — Caddy: the web tier's ONE published port.
+#     docker compose -f 'APK:PODS/POD:APK_THIN/APK:web:Traffic-Router/Docker/docker-compose.yml' up -d --build
 # Normally started WITH the portal broker, which includes this file:
 #     docker compose -f 'APK:PODS/POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml' up -d
 # Routes and the reasons for them are in SRC/Caddyfile.

@@ -1,7 +1,7 @@
 # APK.audio — the WebPortal gateway. ONE origin for the editor, the OS, the bus
 # and DockTor, so no page has to guess which server it is talking to.
 #     docker compose -f 'APK:PODS/POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml' up
-# (which includes this stack, APK:web:Gateway, and the three it routes to).
+# (which includes this stack, APK:web:Traffic-Router, and the three it routes to).
 # Then open https://apk.local/ (FrontEnd) or https://apk.local/APK:OS/ (the OS).
 #
 # WHY IT EXISTS. Two servers answered `/api/tree`, `/api/frame` and `/api/config`
@@ -13,13 +13,13 @@
 #     /api/os/*       os-api (APK:web:OsApi) — server.py, which folds /api/os/x back to /api/x
 #     /mqtt           the portal broker (DATABUS:Broker:MQTT), WebSocket listener
 #     /manager/*      DockTor, and only with credentials
-#     everything else web-static (APK:web:Static) — nginx over FrontEnd, OS and the static Softapps
+#     everything else web-static (APK:web:Frontend-Assets) — nginx over FrontEnd, OS and the static Softapps
 # and a SECOND SITE, `apk-sound.local`, for the frames that make sound: web-static
 # and os-api's reads only, so a stuck Sampler runs in another process than the
 # desktop (PLAN-3315.01, the last block of this file).
 # Every upstream is an APK_*_UPSTREAM variable with the compose-network name as
 # its default, so the host-networking overlay can re-point one without an edit
-# here (APK:web:Gateway/Docker/docker-compose.host.yml).
+# here (APK:web:Traffic-Router/Docker/docker-compose.host.yml).
 # Only this service publishes a host port for the browser. The broker's
 # WebSocket used to be published on 9003 while every page guessed 9001, which
 # is Storage-Broker's port in POD:database: the shell worked because SOME

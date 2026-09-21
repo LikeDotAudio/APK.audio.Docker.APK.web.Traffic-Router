@@ -1,4 +1,4 @@
-# APK:web:Gateway — host-networking overlay. Always AFTER
+# APK:web:Traffic-Router — host-networking overlay. Always AFTER
 # POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.host.yml
 # (launch.py passes both).
 #

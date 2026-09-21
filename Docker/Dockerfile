@@ -1,5 +1,5 @@
 # APK.audio — gateway image: Caddy and this stack's Caddyfile, nothing else.
-#   docker compose -f 'APK:PODS/POD:APK/APK:web:Gateway/Docker/docker-compose.yml' build
+#   docker compose -f 'APK:PODS/POD:APK_THIN/APK:web:Traffic-Router/Docker/docker-compose.yml' build
 # ⚠️ The build context is THIS STACK'S ROOT (`context: ..`), not the repo root:
 #    the image needs one text file, SRC/Caddyfile, and a repo-root context would
 #    ship the whole checkout to the daemon to copy it. The stack root holds
