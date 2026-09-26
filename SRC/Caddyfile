@@ -159,6 +159,15 @@
 	# ---- the bus ------------------------------------------------------------
 	# The broker's WebSocket listener. The Upgrade is proxied as-is; Caddy needs
 	# no WebSocket switch for it.
+	#
+	# AND THE SITE SAYS SO. `APK-Bus` on every response of this site is how the
+	# shell knows it came through a gateway with a broker behind it, and dials
+	# this `/mqtt` before any browser-side guess — `ws://127.0.0.1:9001` is
+	# whichever broker holds that port on the machine the BROWSER runs on
+	# (PLAN-3327.01). Declared rather than inferred from the hostname: apk.audio
+	# is https under a real name too, and has no broker. The sound site does not
+	# carry it; it has no `/mqtt`.
+	header >APK-Bus "/mqtt"
 	handle /mqtt {
 		reverse_proxy {$APK_MQTT_UPSTREAM:broker:9001}
 	}
