@@ -12,7 +12,7 @@
 #     /api/frames/*   the orchestrator (later its own frames-api container)
 #     /api/os/*       os-api (APK:web:OsApi) — server.py, which folds /api/os/x back to /api/x
 #     /mqtt           the portal broker (DATABUS:Broker:MQTT), WebSocket listener
-#     /manager/*      DockTor, and only with credentials
+#     /manager/*      NOT routed: DockTor stays loopback-only (PLAN-3361.01)
 #     everything else web-static (APK:web:Frontend-Assets) — nginx over FrontEnd, OS and the static Softapps
 # and a SECOND SITE, `apk-sound.local`, for the frames that make sound: web-static
 # and os-api's reads only, so a stuck Sampler runs in another process than the
@@ -28,8 +28,8 @@
 # ⚠️ AUTH IS AT THE DOOR, BECAUSE NOTHING BEHIND IT HAS ANY. `POST
 #    /api/frames/save` writes panel files, server.py's POST/PUT routes write
 #    Artifacts, bench programs and GANTT projects and start build tasks, and
-#    DockTor holds docker.sock. Every non-reading method on any path and every
-#    request under /manager/ needs the bench credential below. Reads stay open,
+#    DockTor holds docker.sock (and is not routed here at all). Every non-reading
+#    method on any path needs the bench credential below. Reads stay open,
 #    because the static site publishes the same answers as files anyway.
 # ⚠️ THE DEFAULT CREDENTIAL IS A LOCK, NOT A PASSWORD. The hash below was made
 #    from 48 random bytes that were then thrown away, so until
@@ -119,25 +119,19 @@
 	import local_site
 	import guard_writes
 
-	# DockTor is docker.sock with a web page on it: all of it, reads included.
-	basic_auth /manager* {
-		import bench_credentials
-	}
-
 	# THE ONE WRITE THAT IS NOT UNDER /api/. The GANTT editor saves with a PUT
 	# to its own file name, so the request arrives as
-	# `/APK:Softapps/TIME/GANTT/<project>.json` — a path the static catch-all
+	# `/APK:Softapps/TIME/TIME.gantt/<project>.json` (or the `/Softapps/`
+	# spelling) — a path the static catch-all
 	# would hand to nginx, which answers 405 and the save is lost. server.py's
 	# do_PUT is the handler for exactly that path, so the PUT goes to os-api,
 	# behind the same credential as every other write (guard_writes, above).
 	# Caddy matches the unescaped path, so the `%3A` spelling lands here too.
-	# ⚠️ The path is server.py's GANTT_PROJECTS_ROOT, kept in step with it — and
-	#    that folder is stale: the Softapp is `APK:Softapps/TIME.gantt/` now, so
-	#    an editor served from there PUTs a path do_PUT refuses. Move both
-	#    together when server.py is fixed.
+	# ⚠️ The path is server.py's GANTT_PROJECTS_ROOT (GANTT_URL_DIRS), kept in
+	#    step with it (PLAN-3360.01).
 	@gantt_saves {
 		method PUT
-		path /APK:Softapps/TIME/GANTT/*
+		path /APK:Softapps/TIME/TIME.gantt/* /Softapps/TIME/TIME.gantt/*
 	}
 	handle @gantt_saves {
 		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080}
@@ -172,15 +166,15 @@
 		reverse_proxy {$APK_MQTT_UPSTREAM:broker:9001}
 	}
 
-	# ---- DockTor ------------------------------------------------------------
-	# handle_path, because the manager answers at its own root and its client asks
-	# for assets relative to /manager/ — the trailing slash is what makes that
-	# resolve, exactly as server.py's MANAGER_MOUNT redirect says.
-	# DockTor runs on the host network bound to loopback, which a bridge cannot
-	# reach: until it binds the docker bridge, this answers 502 BEHIND the auth.
-	redir /manager /manager/ 308
-	handle_path /manager/* {
-		reverse_proxy {$APK_MANAGER_UPSTREAM:host.docker.internal:8765}
+	# ---- DockTor: NOT through the gateway (PLAN-3361.01) ---------------------
+	# DockTor is docker.sock with a web page on it and no authentication of its
+	# own. It stays bound to loopback on the host network, so it is reached at
+	# http://127.0.0.1:8765/ on the bench and nowhere else. The route that used to
+	# be here could only 502 (a bridge cannot reach a loopback listener), and
+	# binding DockTor where the gateway could reach it would hand every container
+	# on this host an unauthenticated docker.sock. Said, not left to nginx's 404.
+	handle /manager* {
+		respond "DockTor is not served through the gateway. Open http://127.0.0.1:8765/ on the bench itself." 404
 	}
 
 	# ---- the sound site: NOT HERE, it is the next address block -------------

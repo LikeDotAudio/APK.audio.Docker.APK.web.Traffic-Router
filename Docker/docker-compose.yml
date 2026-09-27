@@ -52,7 +52,6 @@ services:
       - APK_OS_UPSTREAM
       - APK_MQTT_UPSTREAM
       - APK_STATIC_UPSTREAM
-      - APK_MANAGER_UPSTREAM
     volumes:
       # `tls internal` mints a local CA and keeps it here. Without a volume every
       # recreate is a new CA, and a browser that trusted the last one refuses.
