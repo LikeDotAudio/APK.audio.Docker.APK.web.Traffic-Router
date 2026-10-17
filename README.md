@@ -7,7 +7,7 @@ It gives the editor, the OS, the bus and DockTor **one origin**, so no page gues
 |---|---|---|
 | `/api/frames/*` | orchestrator, agent #25 on the BareMetal node (`APK_FRAMES_UPSTREAM`, default `host.docker.internal:8000`) | writes |
 | `/api/os/*` | `os-api:8080` — [APK:web:OsApi](../APK:web:OsApi/) | writes |
-| `/mqtt` | `broker:9001` — the portal broker (`Portal-Broker`, POD:databus) | — |
+| `/mqtt` | `broker:9001` — the portal broker (`Portal-Broker`, POD.databus) | — |
 | `/manager/*` | DockTor (`APK_MANAGER_UPSTREAM`, default `host.docker.internal:8765`) | everything |
 | `/api/*` (legacy, unprefixed) | `os-api:8080` | writes |
 | everything else | `web-static:80` — [APK:web:Frontend-Assets](../APK:web:Frontend-Assets/) | — |
@@ -32,7 +32,7 @@ process** and replace a frame that stops answering. The shell derives the name (
 shows up as a blank Midi window. Every response on both sites carries `Origin-Agent-Cluster: ?1`.
 Each site is assembled from the snippets at the top of that file (`local_site`, `guard_writes`, `os_api`,
 `web_static`), so the second origin imports the same guard and upstreams instead of restating them.
-Started with the portal broker (`POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.yml`), which `include:`s this stack. PLAN-3314.01.
+Started with the portal broker (`POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml`), which `include:`s this stack. PLAN-3314.01.
 
 ---
 

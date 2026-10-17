@@ -1,5 +1,5 @@
 # APK:web:Traffic-Router — host-networking overlay. Always AFTER
-# POD:databus/DATABUS:Broker:MQTT/Docker/docker-compose.portal-broker.host.yml
+# POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.host.yml
 # (launch.py passes both).
 #
 # The gateway STAYS on the bridge — it needs the `os-api` and `web-static` names
