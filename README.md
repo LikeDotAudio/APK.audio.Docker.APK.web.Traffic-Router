@@ -5,7 +5,7 @@ It gives the editor, the OS, the bus and DockTor **one origin**, so no page gues
 
 | Path | Upstream | Auth |
 |---|---|---|
-| `/api/frames/*` | orchestrator, agent #25 on the BareMetal node (`APK_FRAMES_UPSTREAM`, default `host.docker.internal:8000`) | writes |
+| `/api/frames/*` | orchestrator, agent #25 on the BareMetal node (`APK_FRAMES_UPSTREAM`, default `host.docker.internal:$APK_FRAMES_PORT`, from `POD.THICK/NODE.BareMetal/Docker/orchestrator.env`) | writes |
 | `/api/os/*` | `os-api:8080` — [APK:web:OsApi](../APK:web:OsApi/) | writes |
 | `/mqtt` | `broker:9001` — the portal broker (`Portal-Broker`, POD.databus) | — |
 | `/manager/*` | DockTor (`APK_MANAGER_UPSTREAM`, default `host.docker.internal:8765`) | everything |

@@ -36,6 +36,11 @@ services:
     # bound somewhere other than loopback — see the Caddyfile.
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # THE ORCHESTRATOR'S PORT, from the node's own file — the ONE place it is
+    # said (APK_FRAMES_PORT). The Caddyfile dials host.docker.internal on it at
+    # request time; APK_FRAMES_UPSTREAM still overrides the whole address.
+    env_file:
+      - ../../../POD.THICK/NODE.BareMetal/Docker/orchestrator.env
     # Pass-through only: a variable left unset here stays unset in the container,
     # so the Caddyfile's own default applies. `- NAME=${NAME:-}` would set it to
     # "" instead, and Caddy treats an empty variable as a value — an empty

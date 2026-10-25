@@ -143,8 +143,12 @@
 	# through the host gateway, and it must bind somewhere a bridge can reach:
 	# its loopback default is not. Point APK_FRAMES_UPSTREAM at a frames-api
 	# container once that exists.
+	# THE PORT IS THE NODE'S: APK_FRAMES_PORT, from
+	# POD.THICK/NODE.BareMetal/Docker/orchestrator.env (this stack's env_file),
+	# read at REQUEST time — `{env.…}` — because `{$…}` defaults do not nest.
+	# Not 8000 since 2026-10-25: a NetBox stack held it on the bench host.
 	handle /api/frames/* {
-		reverse_proxy {$APK_FRAMES_UPSTREAM:host.docker.internal:8000}
+		reverse_proxy {$APK_FRAMES_UPSTREAM:host.docker.internal:{env.APK_FRAMES_PORT}}
 	}
 
 	# ---- the OS's API: server.py in os-api --------------------------------
