@@ -5,10 +5,10 @@ It gives the editor, the OS, the bus and DockTor **one origin**, so no page gues
 
 | Path | Upstream | Auth |
 |---|---|---|
-| `/api/frames/*` | orchestrator, agent #25 on the BareMetal node (`APK_FRAMES_UPSTREAM`, default `host.docker.internal:$APK_FRAMES_PORT`, from `POD.THICK/NODE.BareMetal/Docker/orchestrator.env`) | writes |
+| `/api/frames/*` | orchestrator, agent #25 on the BareMetal node, through NODE.BareMetal's `frames-relay` socket (`APK_FRAMES_UPSTREAM`, default `unix//run/apk-frames/frames.sock`; the relay dials `127.0.0.1:$APK_FRAMES_PORT` from `POD.THICK/NODE.BareMetal/Docker/orchestrator.env`) — a socket, because a host firewall drops bridge → host connections | writes |
 | `/api/os/*` | `os-api:8080` — [APK:web:OsApi](../APK:web:OsApi/) | writes |
 | `/mqtt` | `broker:9001` — the portal broker (`Portal-Broker`, POD.databus) | — |
-| `/manager/*` | DockTor (`APK_MANAGER_UPSTREAM`, default `host.docker.internal:8765`) | everything |
+| `/manager/*` | not routed — a 404 that says to open DockTor at `http://127.0.0.1:8765/` on the bench (PLAN-3361.01) | — |
 | `/api/*` (legacy, unprefixed) | `os-api:8080` | writes |
 | everything else | `web-static:80` — [APK:web:Frontend-Assets](../APK:web:Frontend-Assets/) | — |
 

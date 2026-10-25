@@ -63,7 +63,14 @@ services:
       - type: volume
         source: gateway-data
         target: /data
+      # the orchestrator's socket (NODE.BareMetal's frames-relay): /api/frames goes through it,
+      # not through the host firewall
+      - type: volume
+        source: frames-socket
+        target: /run/apk-frames
 
 volumes:
   gateway-data:
     name: apkaudio_gateway-data
+  frames-socket:
+    name: apkaudio_frames-socket

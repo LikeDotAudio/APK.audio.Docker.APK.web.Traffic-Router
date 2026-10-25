@@ -147,8 +147,12 @@
 	# POD.THICK/NODE.BareMetal/Docker/orchestrator.env (this stack's env_file),
 	# read at REQUEST time — `{env.…}` — because `{$…}` defaults do not nest.
 	# Not 8000 since 2026-10-25: a NetBox stack held it on the bench host.
+	# THROUGH A UNIX SOCKET since 2026-10-25: a host firewall drops bridge → host
+	# connections, so dialling host.docker.internal:<port> was a 502 on the bench.
+	# NODE.BareMetal's frames-relay listens on the shared socket and dials the
+	# orchestrator's loopback port. APK_FRAMES_UPSTREAM still overrides the whole address.
 	handle /api/frames/* {
-		reverse_proxy {$APK_FRAMES_UPSTREAM:host.docker.internal:{env.APK_FRAMES_PORT}}
+		reverse_proxy {$APK_FRAMES_UPSTREAM:unix//run/apk-frames/frames.sock}
 	}
 
 	# ---- the OS's API: server.py in os-api --------------------------------
