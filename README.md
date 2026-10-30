@@ -10,6 +10,7 @@ The wiki — principles, architecture, delivery — is in [Documentation/](Docum
 | `/api/frames/*` | the orchestrator, agent #25 on the BareMetal node, through NODE.BareMetal's `frames-relay` socket (`APK_FRAMES_UPSTREAM`, default `unix//run/apk-frames/frames.sock`; the relay dials `127.0.0.1:$APK_FRAMES_PORT` from `POD.THICK/NODE.BareMetal/Docker/orchestrator.env`, 8090 today) — a socket, because a host firewall drops bridge → host connections | writes |
 | `/api/os/*` | `os-api:8080` (`APK_OS_UPSTREAM`) — [WEB.OsApi](../WEB.OsApi/), whose `server.py` folds `/api/os/x` back to `/api/x` | writes |
 | `PUT /APK:Softapps/TIME/TIME.gantt/*`, `PUT /Softapps/TIME/TIME.gantt/*` | `os-api:8080` — the GANTT editor's save, server.py's `do_PUT` | writes |
+| `GET`/`HEAD` `/APK:Softapps/TIME/TIME.gantt/<name>.json` (either spelling) | `os-api:8080` first — the saved project in its `os-gantt` volume; a 404 there (never saved on this node) falls back to `web-static:80`'s baked file | — |
 | `/mqtt` | `broker:9001` (`APK_MQTT_UPSTREAM`) — the portal broker (`Portal-Broker`, POD.databus) | — |
 | `/manager*` | not routed — a 404 that says to open DockTor at `http://127.0.0.1:8765/` on the bench (PLAN-3361.01) | — |
 | `/plugins*` | the node's plugin gateway on `:8100` (NODE.BareMetal's supervisor), through the relay's `node.sock` (`APK_NODE_UPSTREAM`, default `unix//run/apk-frames/node.sock`). Only `/plugins` is routed there; the rest of `:8100` can restart agents and stays off the web (PLAN-3404.01) | writes |

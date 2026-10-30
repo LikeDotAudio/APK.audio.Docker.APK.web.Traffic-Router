@@ -34,7 +34,7 @@ Writes need the credential: mint a hash with `docker run --rm caddy:2-alpine cad
 2. **Snippets** — `bench_credentials` (user + hash), `local_site` (`tls internal`, compression,
    `Origin-Agent-Cluster: ?1`), `guard_writes` (a `@writes` matcher on method → `basic_auth`), `os_api`
    (`/api/os/*` → `os-api:8080`), `web_static` (catch-all → `web-static:80`, imported last).
-3. **`apk.local`** — in order: GANTT `PUT` saves → os-api; `/api/frames/*` → `unix//run/apk-frames/frames.sock`;
+3. **`apk.local`** — in order: GANTT `PUT` saves → os-api; GANTT project reads (`GET`/`HEAD` `*.json` in the folder) → os-api, 404 → web-static's baked copy; `/api/frames/*` → `unix//run/apk-frames/frames.sock`;
    `os_api`; `APK-Bus` header and `/mqtt` → `broker:9001`; `/manager*` → 404 text; `/plugins*` → `node.sock`;
    `/plugins/aes67/ui/*` → `aes67.sock`; `/plugins/snmp/api/*` → `snmp:8140`; `/plugins/snmp/ui*` → 302 to the
    NETWORK.Switch softapp; Scanalyzer's three

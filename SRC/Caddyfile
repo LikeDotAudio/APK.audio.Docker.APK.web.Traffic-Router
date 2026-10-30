@@ -140,6 +140,29 @@
 		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080}
 	}
 
+	# AND THE SAVE IS READ BACK FROM WHERE IT WENT (LOOSE-gantt-save-not-served-back).
+	# The PUT above lands in os-api's `os-gantt` volume; a GET of the same name
+	# used to fall to the static catch-all, i.e. web-static's BAKED copy, so a
+	# saved project reloaded as the one in the image and the save looked lost.
+	# A project read asks os-api first and only a 404 (never saved on this node:
+	# the volume starts empty) falls back to web-static's shipped file. Only
+	# `*.json` directly in the folder — the editor's own pages and scripts are
+	# web-static's. Both spellings are sent to os-api as `/APK:Softapps/…`, the
+	# one its REPO_URL_PREFIXES answers (`/Softapps/…` is not a route there).
+	@gantt_reads {
+		method GET HEAD
+		path_regexp gantt_read ^/(?:APK:)?Softapps/TIME/TIME\.gantt/([^/]+\.json)$
+	}
+	handle @gantt_reads {
+		rewrite * /APK:Softapps/TIME/TIME.gantt/{re.gantt_read.1}
+		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080} {
+			@unsaved status 404
+			handle_response @unsaved {
+				reverse_proxy {$APK_STATIC_UPSTREAM:web-static:80}
+			}
+		}
+	}
+
 	# ---- the editor's API: the orchestrator -------------------------------
 	# Path kept whole — the orchestrator nests its router AT /api/frames.
 	# The node runs it on the HOST network (BareMetal agent #25), bound to
