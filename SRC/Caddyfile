@@ -14,7 +14,7 @@
 #     /mqtt           the portal broker (DATABUS.Broker.MQTT), WebSocket listener
 #     /manager/*      NOT routed: DockTor stays loopback-only (PLAN-3361.01)
 #     /plugins*       the node's plugin gateway on :8100, via the relay socket (PLAN-3404.01)
-#     /plugins/<t>/ui/*  a plugin's own page — AES67 and SNMP (PLAN-3403.01)
+#     /plugins/<t>/ui/*  a plugin's own page — AES67 (PLAN-3403.01); SNMP's redirects to the NETWORK.Switch softapp
 #     /scan-api/*     Scanalyzer's corpus API (scan-api, FastCGI), and the app's own …/api/<name>.php (PLAN-3424.01)
 #     everything else web-static (WEB.Frontend-Assets) — nginx over FrontEnd, OS and the static Softapps
 # and a SECOND SITE, `apk-sound.local`, for the frames that make sound: web-static
@@ -202,25 +202,27 @@
 	}
 
 	# ---- a plugin's own page: /plugins/<token>/ui/ (PLAN-3403.01) -------------
-	# The two plugins with a web page of their own, behind this door instead of
-	# on a host port of their own. handle_path STRIPS the prefix, so each page
-	# sees the root it always saw; both pages use relative URLs, so their assets
-	# and API calls stay under the prefix. More specific than /plugins*, so
-	# Caddy's sort tries them first. Writes need the credential here too.
+	# The one plugin with a web page of its own, behind this door instead of
+	# on a host port of its own. handle_path STRIPS the prefix, so the page
+	# sees the root it always saw; it uses relative URLs, so its assets and API
+	# calls stay under the prefix. More specific than /plugins*, so Caddy's sort
+	# tries it first. Writes need the credential here too.
 	#   AES67 is host-networked (it opens the card and joins multicast) and
 	#   bound to the host's loopback: the relay's aes67.sock, as above.
-	#   SNMP is a bridge container on this network: by service name, with no
-	#   port published.
 	# The bare `…/ui` (no slash) is redirected first: relative URLs resolved
 	# against it would land on /plugins/<token>/api/… — the node, not the page.
-	@plugin_ui_bare path_regexp ^/plugins/(aes67|snmp)/ui$
+	@plugin_ui_bare path /plugins/aes67/ui
 	redir @plugin_ui_bare {path}/ 308
 	handle_path /plugins/aes67/ui/* {
 		reverse_proxy {$APK_AES67_UPSTREAM:unix//run/apk-frames/aes67.sock}
 	}
-	handle_path /plugins/snmp/ui/* {
-		reverse_proxy {$APK_SNMP_UPSTREAM:snmp:8140}
-	}
+	# SNMP HAS NO PAGE OF ITS OWN any more (PLAN-3416.01): switch-gui serves
+	# only its JSON API, and proxying /plugins/snmp/ui/ to it handed back a
+	# JSON note (LOOSE-snmp-ui-route-empty). The switch UI is the NETWORK.Switch
+	# softapp on web-static, so an old link to the plugin's page is sent there;
+	# it reaches the engine same-origin at /plugins/snmp/ (SWITCH/js/state.js).
+	@snmp_ui path /plugins/snmp/ui /plugins/snmp/ui/*
+	redir @snmp_ui /APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html 302
 	# THE SWITCH ENGINE'S API, prefix KEPT. Since PLAN-3416.01 the switch UI is
 	# the NETWORK.Switch softapp and switch-gui serves only its JSON API, which
 	# answers both bare and under /plugins/snmp (it strips the prefix itself).

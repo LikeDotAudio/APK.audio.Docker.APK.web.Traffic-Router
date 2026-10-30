@@ -36,7 +36,8 @@ Writes need the credential: mint a hash with `docker run --rm caddy:2-alpine cad
    (`/api/os/*` → `os-api:8080`), `web_static` (catch-all → `web-static:80`, imported last).
 3. **`apk.local`** — in order: GANTT `PUT` saves → os-api; `/api/frames/*` → `unix//run/apk-frames/frames.sock`;
    `os_api`; `APK-Bus` header and `/mqtt` → `broker:9001`; `/manager*` → 404 text; `/plugins*` → `node.sock`;
-   `/plugins/aes67/ui/*` → `aes67.sock` and `/plugins/snmp/{ui,api}/*` → `snmp:8140`; Scanalyzer's three
+   `/plugins/aes67/ui/*` → `aes67.sock`; `/plugins/snmp/api/*` → `snmp:8140`; `/plugins/snmp/ui*` → 302 to the
+   NETWORK.Switch softapp; Scanalyzer's three
    `.php` names → `scan-api:9000` by FastCGI; `/api/tree.json`, `/api/grabbag` → web-static; legacy `/api/*` →
    os-api; everything else → web-static.
 4. **`apk-sound.local`** — only `local_site`, `guard_writes`, `os_api`, `web_static`.

@@ -14,7 +14,8 @@ The wiki — principles, architecture, delivery — is in [Documentation/](Docum
 | `/manager*` | not routed — a 404 that says to open DockTor at `http://127.0.0.1:8765/` on the bench (PLAN-3361.01) | — |
 | `/plugins*` | the node's plugin gateway on `:8100` (NODE.BareMetal's supervisor), through the relay's `node.sock` (`APK_NODE_UPSTREAM`, default `unix//run/apk-frames/node.sock`). Only `/plugins` is routed there; the rest of `:8100` can restart agents and stays off the web (PLAN-3404.01) | writes |
 | `/plugins/aes67/ui/*` | PLUGIN.AES67's pages, prefix stripped, through the relay's `aes67.sock` (`APK_AES67_UPSTREAM`); AES67 binds the host's loopback (PLAN-3403.01) | writes |
-| `/plugins/snmp/ui/*` (prefix stripped), `/plugins/snmp/api/*` (prefix kept) | PLUGIN.SNMP's switch engine by service name, `snmp:8140` (`APK_SNMP_UPSTREAM`); SNMP publishes no port (PLAN-3403.01) | writes |
+| `/plugins/snmp/api/*` (prefix kept) | PLUGIN.SNMP's switch engine by service name, `snmp:8140` (`APK_SNMP_UPSTREAM`); SNMP publishes no port (PLAN-3403.01) | writes |
+| `/plugins/snmp/ui`, `/plugins/snmp/ui/*` | a 302 to the NETWORK.Switch softapp (`/APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html`): the engine has no page since PLAN-3416.01 | — |
 | `/scan-api/(db_status\|get_peaks\|upload_peak).php`, and any `…/api/<same name>.php` | Scanalyzer's own php-fpm stack by FastCGI, `scan-api:9000` (`APK_SCAN_API_UPSTREAM`), root `/srv/scan-api`. The second spelling is the one the built app fetches beside its page; any other `.php` is web-static's 404 (PLAN-3424.01) | writes |
 | `/api/tree.json`, `/api/grabbag` | `web-static:80` — the editor's snapshot files, not routes | — |
 | `/api/*` (legacy, unprefixed) | `os-api:8080` | writes |
