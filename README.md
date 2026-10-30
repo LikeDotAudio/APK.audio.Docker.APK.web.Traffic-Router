@@ -51,8 +51,8 @@ docker compose -f PODS/POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.por
 ```
 
 On its own: `docker compose -f PODS/POD.THIN/WEB.Traffic-Router/Docker/docker-compose.yml up -d --build`.
-The bench launcher (`WEB.Frontend-Assets/SRC/launcher/launch.py`) passes this stack's compose file, and the host
-overlay after the broker's. Then open `https://apk.local/` (FrontEnd) or `https://apk.local/APK:OS/` (the OS).
+The bench launcher (`WEB.Frontend-Assets/SRC/launcher/launch.py`) starts the portal-broker file and, on host
+networking, passes this stack's `docker-compose.host.yml` after the broker's own overlay (`HOST_NET_OVERLAYS`). Then open `https://apk.local/` (FrontEnd) or `https://apk.local/APK:OS/` (the OS).
 There are no tests; `caddy validate` in the Dockerfile is the check.
 
 ## 🏛 Philosophy
