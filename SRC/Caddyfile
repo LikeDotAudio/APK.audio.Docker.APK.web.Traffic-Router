@@ -13,6 +13,8 @@
 #     /api/os/*       os-api (WEB.OsApi) — server.py, which folds /api/os/x back to /api/x
 #     /mqtt           the portal broker (DATABUS.Broker.MQTT), WebSocket listener
 #     /manager/*      NOT routed: DockTor stays loopback-only (PLAN-3361.01)
+#     /plugins*       the node's plugin gateway on :8100, via the relay socket (PLAN-3404.01)
+#     /plugins/<t>/ui/*  a plugin's own page — AES67 and SNMP (PLAN-3403.01)
 #     everything else web-static (WEB.Frontend-Assets) — nginx over FrontEnd, OS and the static Softapps
 # and a SECOND SITE, `apk-sound.local`, for the frames that make sound: web-static
 # and os-api's reads only, so a stuck Sampler runs in another process than the
@@ -182,6 +184,49 @@
 	# on this host an unauthenticated docker.sock. Said, not left to nginx's 404.
 	handle /manager* {
 		respond "DockTor is not served through the gateway. Open http://127.0.0.1:8765/ on the bench itself." 404
+	}
+
+	# ---- the plugins: the node's gateway (PLAN-3404.01) ----------------------
+	# GET /plugins, /plugins/<token>, /plugins/<token>/<section> and POST
+	# /plugins/<token>/refresh are NODE.BareMetal's supervisor on :8100
+	# (agent_supervision.py), which reads every plugin's retained incoming/api.
+	# It binds the HOST's loopback and the host firewall drops bridge → host, so
+	# — like /api/frames — it is reached through a socket NODE.BareMetal's relay
+	# (Node-FramesRelay) keeps in the shared volume. ONLY /plugins goes there:
+	# the rest of :8100 (`/agents/<name>/start`, …) can restart agents, has no
+	# auth, and stays off the web. The refresh POST is a write and needs the
+	# bench credential like every other (guard_writes).
+	handle /plugins* {
+		reverse_proxy {$APK_NODE_UPSTREAM:unix//run/apk-frames/node.sock}
+	}
+
+	# ---- a plugin's own page: /plugins/<token>/ui/ (PLAN-3403.01) -------------
+	# The two plugins with a web page of their own, behind this door instead of
+	# on a host port of their own. handle_path STRIPS the prefix, so each page
+	# sees the root it always saw; both pages use relative URLs, so their assets
+	# and API calls stay under the prefix. More specific than /plugins*, so
+	# Caddy's sort tries them first. Writes need the credential here too.
+	#   AES67 is host-networked (it opens the card and joins multicast) and
+	#   bound to the host's loopback: the relay's aes67.sock, as above.
+	#   SNMP is a bridge container on this network: by service name, with no
+	#   port published.
+	# The bare `…/ui` (no slash) is redirected first: relative URLs resolved
+	# against it would land on /plugins/<token>/api/… — the node, not the page.
+	@plugin_ui_bare path_regexp ^/plugins/(aes67|snmp)/ui$
+	redir @plugin_ui_bare {path}/ 308
+	handle_path /plugins/aes67/ui/* {
+		reverse_proxy {$APK_AES67_UPSTREAM:unix//run/apk-frames/aes67.sock}
+	}
+	handle_path /plugins/snmp/ui/* {
+		reverse_proxy {$APK_SNMP_UPSTREAM:snmp:8140}
+	}
+	# THE SWITCH ENGINE'S API, prefix KEPT. Since PLAN-3416.01 the switch UI is
+	# the NETWORK.Switch softapp and switch-gui serves only its JSON API, which
+	# answers both bare and under /plugins/snmp (it strips the prefix itself).
+	# Without this line /plugins/snmp/api/… would fall to /plugins* and the
+	# node would answer for a section called `api`.
+	handle /plugins/snmp/api/* {
+		reverse_proxy {$APK_SNMP_UPSTREAM:snmp:8140}
 	}
 
 	# ---- the sound site: NOT HERE, it is the next address block -------------

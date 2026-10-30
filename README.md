@@ -11,6 +11,9 @@ DockTor is deliberately *not* behind it.
 | `PUT /APK:Softapps/TIME/TIME.gantt/*`, `PUT /Softapps/TIME/TIME.gantt/*` | `os-api:8080` — the GANTT editor's save, server.py's `do_PUT` | writes |
 | `/mqtt` | `broker:9001` (`APK_MQTT_UPSTREAM`) — the portal broker (`Portal-Broker`, POD.databus) | — |
 | `/manager*` | not routed — a 404 that says to open DockTor at `http://127.0.0.1:8765/` on the bench (PLAN-3361.01) | — |
+| `/plugins*` | the node's plugin gateway on `:8100` (NODE.BareMetal's supervisor), through the relay's `node.sock` (`APK_NODE_UPSTREAM`, default `unix//run/apk-frames/node.sock`). Only `/plugins` is routed there; the rest of `:8100` can restart agents and stays off the web (PLAN-3404.01) | writes |
+| `/plugins/aes67/ui/*` | PLUGIN.AES67's pages, prefix stripped, through the relay's `aes67.sock` (`APK_AES67_UPSTREAM`); AES67 binds the host's loopback (PLAN-3403.01) | writes |
+| `/plugins/snmp/ui/*` (prefix stripped), `/plugins/snmp/api/*` (prefix kept) | PLUGIN.SNMP's switch engine by service name, `snmp:8140` (`APK_SNMP_UPSTREAM`); SNMP publishes no port (PLAN-3403.01) | writes |
 | `/api/tree.json`, `/api/grabbag` | `web-static:80` — the editor's snapshot files, not routes | — |
 | `/api/*` (legacy, unprefixed) | `os-api:8080` | writes |
 | everything else | `web-static:80` (`APK_STATIC_UPSTREAM`) — [WEB.Frontend-Assets](../WEB.Frontend-Assets/) | — |
@@ -28,7 +31,7 @@ origin (PLAN-3327.01). Every response of both sites carries `Origin-Agent-Cluste
 | **Source** | `SRC/Caddyfile` — the routes, baked into the image (this repository: https://github.com/LikeDotAudio/APK.audio.Docker.APK.web.Gateway.git) |
 | **Build context** | the stack root (`Docker/` + `SRC/`; no repo-root context, no ignore file needed). The build runs `caddy validate`, so a Caddyfile that does not parse fails the build, not the first `up`. |
 | **Publishes** | `${APK_GATEWAY_BIND:-127.0.0.1}:${APK_GATEWAY_PORT:-443}` → 443, `tls internal` for `apk.local` (`APK_SITE_ADDRESS`) and `apk-sound.local` (`APK_SOUND_SITE_ADDRESS`) |
-| **Volumes** | `apkaudio_gateway-data` — the local CA `tls internal` mints; `apkaudio_frames-socket` at `/run/apk-frames` — shared with NODE.BareMetal's `frames-relay` |
+| **Volumes** | `apkaudio_gateway-data` — the local CA `tls internal` mints; `apkaudio_frames-socket` at `/run/apk-frames` — shared with NODE.BareMetal's `frames-relay`, which keeps `frames.sock`, `node.sock` and `aes67.sock` there |
 | **Compose project** | `apk-audio`, so `os-api`, `web-static` and `broker` resolve on `apk-audio_default` |
 | **Host overlay** | `docker-compose.host.yml` keeps the gateway on the bridge and points `/mqtt` at `host.docker.internal:9001`, for when the portal broker's host overlay moves it onto the host network |
 | **Admin API** | off — the routes change by rebuild, never by a live POST |
@@ -64,6 +67,9 @@ There are no tests; `caddy validate` in the Dockerfile is the check.
   lands. The shipped hash is a lock, not a password: refuse until configured (`bench_credentials`).
 - **Loopback until widened on purpose.** The port binds `127.0.0.1` unless `APK_GATEWAY_BIND` says otherwise
   (`Docker/docker-compose.yml`), and DockTor, which holds `docker.sock`, is never routed (`handle /manager*`).
+- **One door for plugins, too.** A plugin with a page is served under `/plugins/<token>/ui/`, never on a host
+  port of its own; a host-loopback service is reached through a relay socket, a bridge service by its compose name
+  (`SRC/Caddyfile`, the plugins block).
 - **Declared, not inferred.** The shell finds the bus from the `APK-Bus` header rather than guessing a broker port
   from the hostname (`SRC/Caddyfile`, the bus block).
 - **Isolation by site.** Sound frames run on a second registrable name so a stuck worklet cannot freeze the desktop
