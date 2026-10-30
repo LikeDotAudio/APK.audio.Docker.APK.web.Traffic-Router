@@ -15,6 +15,7 @@
 #     /manager/*      NOT routed: DockTor stays loopback-only (PLAN-3361.01)
 #     /plugins*       the node's plugin gateway on :8100, via the relay socket (PLAN-3404.01)
 #     /plugins/<t>/ui/*  a plugin's own page — AES67 and SNMP (PLAN-3403.01)
+#     /scan-api/*     Scanalyzer's corpus API (scan-api, FastCGI), and the app's own …/api/<name>.php (PLAN-3424.01)
 #     everything else web-static (WEB.Frontend-Assets) — nginx over FrontEnd, OS and the static Softapps
 # and a SECOND SITE, `apk-sound.local`, for the frames that make sound: web-static
 # and os-api's reads only, so a stuck Sampler runs in another process than the
@@ -227,6 +228,29 @@
 	# node would answer for a section called `api`.
 	handle /plugins/snmp/api/* {
 		reverse_proxy {$APK_SNMP_UPSTREAM:snmp:8140}
+	}
+
+	# ---- Scanalyzer's corpus API: its own stack (PLAN-3424.01) --------------
+	# php-fpm in SCANALYZER.Like.audio/Docker, `scan-api:9000`, holding exactly
+	# db_status.php, get_peaks.php and upload_peak.php at /srv/scan-api. Two
+	# spellings reach it: /scan-api/<name>.php, and the one the built app
+	# actually fetches — `./api/<name>.php` beside its own page, at whatever
+	# depth it is served (…/Web_Front/dist/api/get_peaks.php). Without this the
+	# second went to web-static, which used to hand the PHP source back as text.
+	# The three NAMES are the whole surface: any other .php is web-static's 404.
+	# FastCGI straight from here, no nginx between. upload_peak is a POST and
+	# needs the bench credential like every other write (guard_writes).
+	@scan_api path_regexp scan ^(?:/scan-api|.*/api)/(db_status|get_peaks|upload_peak)\.php$
+	handle @scan_api {
+		rewrite * /{re.scan.1}.php
+		reverse_proxy {$APK_SCAN_API_UPSTREAM:scan-api:9000} {
+			transport fastcgi {
+				root /srv/scan-api
+				split .php
+				# a full corpus read is tens of MB assembled row by row
+				read_timeout 300s
+			}
+		}
 	}
 
 	# ---- the sound site: NOT HERE, it is the next address block -------------

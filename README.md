@@ -14,6 +14,7 @@ DockTor is deliberately *not* behind it.
 | `/plugins*` | the node's plugin gateway on `:8100` (NODE.BareMetal's supervisor), through the relay's `node.sock` (`APK_NODE_UPSTREAM`, default `unix//run/apk-frames/node.sock`). Only `/plugins` is routed there; the rest of `:8100` can restart agents and stays off the web (PLAN-3404.01) | writes |
 | `/plugins/aes67/ui/*` | PLUGIN.AES67's pages, prefix stripped, through the relay's `aes67.sock` (`APK_AES67_UPSTREAM`); AES67 binds the host's loopback (PLAN-3403.01) | writes |
 | `/plugins/snmp/ui/*` (prefix stripped), `/plugins/snmp/api/*` (prefix kept) | PLUGIN.SNMP's switch engine by service name, `snmp:8140` (`APK_SNMP_UPSTREAM`); SNMP publishes no port (PLAN-3403.01) | writes |
+| `/scan-api/(db_status\|get_peaks\|upload_peak).php`, and any `…/api/<same name>.php` | Scanalyzer's own php-fpm stack by FastCGI, `scan-api:9000` (`APK_SCAN_API_UPSTREAM`), root `/srv/scan-api`. The second spelling is the one the built app fetches beside its page; any other `.php` is web-static's 404 (PLAN-3424.01) | writes |
 | `/api/tree.json`, `/api/grabbag` | `web-static:80` — the editor's snapshot files, not routes | — |
 | `/api/*` (legacy, unprefixed) | `os-api:8080` | writes |
 | everything else | `web-static:80` (`APK_STATIC_UPSTREAM`) — [WEB.Frontend-Assets](../WEB.Frontend-Assets/) | — |
@@ -32,7 +33,7 @@ origin (PLAN-3327.01). Every response of both sites carries `Origin-Agent-Cluste
 | **Build context** | the stack root (`Docker/` + `SRC/`; no repo-root context, no ignore file needed). The build runs `caddy validate`, so a Caddyfile that does not parse fails the build, not the first `up`. |
 | **Publishes** | `${APK_GATEWAY_BIND:-127.0.0.1}:${APK_GATEWAY_PORT:-443}` → 443, `tls internal` for `apk.local` (`APK_SITE_ADDRESS`) and `apk-sound.local` (`APK_SOUND_SITE_ADDRESS`) |
 | **Volumes** | `apkaudio_gateway-data` — the local CA `tls internal` mints; `apkaudio_frames-socket` at `/run/apk-frames` — shared with NODE.BareMetal's `frames-relay`, which keeps `frames.sock`, `node.sock` and `aes67.sock` there |
-| **Compose project** | `apk-audio`, so `os-api`, `web-static` and `broker` resolve on `apk-audio_default` |
+| **Compose project** | `apk-audio`, so `os-api`, `web-static`, `broker` and `scan-api` resolve on `apk-audio_default` |
 | **Host overlay** | `docker-compose.host.yml` keeps the gateway on the bridge and points `/mqtt` at `host.docker.internal:9001`, for when the portal broker's host overlay moves it onto the host network |
 | **Admin API** | off — the routes change by rebuild, never by a live POST |
 

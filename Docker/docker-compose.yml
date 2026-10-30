@@ -64,6 +64,8 @@ services:
       - APK_NODE_UPSTREAM
       - APK_AES67_UPSTREAM
       - APK_SNMP_UPSTREAM
+      # /scan-api/ and Scanalyzer's …/api/<name>.php — see the Caddyfile.
+      - APK_SCAN_API_UPSTREAM
     volumes:
       # `tls internal` mints a local CA and keeps it here. Without a volume every
       # recreate is a new CA, and a browser that trusted the last one refuses.
