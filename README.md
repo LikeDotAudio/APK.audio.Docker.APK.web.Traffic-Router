@@ -34,7 +34,7 @@ origin (PLAN-3327.01). Every response of both sites carries `Origin-Agent-Cluste
 | **Publishes** | `${APK_GATEWAY_BIND:-127.0.0.1}:${APK_GATEWAY_PORT:-443}` → 443, `tls internal` for `apk.local` (`APK_SITE_ADDRESS`) and `apk-sound.local` (`APK_SOUND_SITE_ADDRESS`) |
 | **Volumes** | `apkaudio_gateway-data` — the local CA `tls internal` mints; `apkaudio_frames-socket` at `/run/apk-frames` — shared with NODE.BareMetal's `frames-relay`, which keeps `frames.sock`, `node.sock` and `aes67.sock` there |
 | **Compose project** | `apk-audio`, so `os-api`, `web-static`, `broker` and `scan-api` resolve on `apk-audio_default` |
-| **Host overlay** | `docker-compose.host.yml` keeps the gateway on the bridge and points `/mqtt` at `host.docker.internal:9001`, for when the portal broker's host overlay moves it onto the host network |
+| **Host overlay** | `docker-compose.host.yml` keeps the gateway on the bridge, adds `host.docker.internal:host-gateway` and points `/mqtt` at `host.docker.internal:9001`, for when the portal broker's host overlay moves it onto the host network |
 | **Admin API** | off — the routes change by rebuild, never by a live POST |
 
 **The sound site** (PLAN-3315.01) is a second registrable name, `apk-sound.local`, the last block of the Caddyfile.

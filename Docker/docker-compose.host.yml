@@ -12,5 +12,9 @@
 
 services:
   gateway:
+    # The host's bridge gateway — the base file does not add it, because only this
+    # overlay sends an upstream (the host broker) outside the compose network.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - APK_MQTT_UPSTREAM=host.docker.internal:9001

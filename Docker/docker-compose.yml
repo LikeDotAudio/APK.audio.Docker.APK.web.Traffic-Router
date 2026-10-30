@@ -30,19 +30,10 @@ services:
     restart: unless-stopped
     ports:
       - "${APK_GATEWAY_BIND:-127.0.0.1}:${APK_GATEWAY_PORT:-443}:443"
-    # The host's bridge gateway, for an upstream that is NOT a container on this
-    # network. Today that is only the host-networking overlay's broker
-    # (docker-compose.host.yml: APK_MQTT_UPSTREAM=host.docker.internal:9001); the
-    # orchestrator is reached through the frames-socket volume below, and DockTor
-    # is not routed at all.
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    # THE ORCHESTRATOR'S PORT, from the node's own file — the ONE place it is
-    # said (APK_FRAMES_PORT). Since /api/frames moved to the frames-relay socket
-    # the Caddyfile no longer reads it (the relay does); APK_FRAMES_UPSTREAM
-    # still overrides the whole address.
-    env_file:
-      - ../../../POD.THICK/NODE.BareMetal/Docker/orchestrator.env
+    # No env_file and no extra_hosts here. APK_FRAMES_PORT (orchestrator.env) is
+    # read by NODE.BareMetal's frames-relay, not by the Caddyfile, since
+    # /api/frames moved to the relay socket; `host.docker.internal` is needed only
+    # when /mqtt goes to a host-network broker, so docker-compose.host.yml adds it.
     # Pass-through only: a variable left unset here stays unset in the container,
     # so the Caddyfile's own default applies. `- NAME=${NAME:-}` would set it to
     # "" instead, and Caddy treats an empty variable as a value — an empty
