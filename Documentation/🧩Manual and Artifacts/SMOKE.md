@@ -13,4 +13,4 @@ Is `WEB.Traffic-Router` deployed? Written by `.apk.scripts/smoke.py` from the mo
 
 Re-run: `python3 .apk.scripts/smoke.py PODS/POD.THIN/WEB.Traffic-Router`
 
-<!-- smoke:sig 99cb28142ab8 since 2026-10-30 12:51 EDT -->
+<!-- smoke:sig 668b3e1bb07d since 2026-10-30 12:51 EDT -->
