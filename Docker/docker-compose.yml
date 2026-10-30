@@ -1,7 +1,7 @@
-# APK:web:Traffic-Router — Caddy: the web tier's ONE published port.
-#     docker compose -f 'APK:PODS/POD:APK_THIN/APK:web:Traffic-Router/Docker/docker-compose.yml' up -d --build
+# WEB.Traffic-Router — Caddy: the web tier's ONE published port.
+#     docker compose -f 'PODS/POD.THIN/WEB.Traffic-Router/Docker/docker-compose.yml' up -d --build
 # Normally started WITH the portal broker, which includes this file:
-#     docker compose -f 'APK:PODS/POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml' up -d
+#     docker compose -f 'PODS/POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml' up -d
 # Routes and the reasons for them are in SRC/Caddyfile.
 # PATHS: relative paths resolve against THIS file's directory; the build context
 # is the stack root (`..`: Docker/ and SRC/), because the image is Caddy plus
@@ -30,15 +30,17 @@ services:
     restart: unless-stopped
     ports:
       - "${APK_GATEWAY_BIND:-127.0.0.1}:${APK_GATEWAY_PORT:-443}:443"
-    # The two upstreams that are NOT containers on this network: the orchestrator
-    # (agent #25 on the host-networked BareMetal node) and DockTor. Both are
-    # reached through the host's bridge gateway, which only answers for a process
-    # bound somewhere other than loopback — see the Caddyfile.
+    # The host's bridge gateway, for an upstream that is NOT a container on this
+    # network. Today that is only the host-networking overlay's broker
+    # (docker-compose.host.yml: APK_MQTT_UPSTREAM=host.docker.internal:9001); the
+    # orchestrator is reached through the frames-socket volume below, and DockTor
+    # is not routed at all.
     extra_hosts:
       - "host.docker.internal:host-gateway"
     # THE ORCHESTRATOR'S PORT, from the node's own file — the ONE place it is
-    # said (APK_FRAMES_PORT). The Caddyfile dials host.docker.internal on it at
-    # request time; APK_FRAMES_UPSTREAM still overrides the whole address.
+    # said (APK_FRAMES_PORT). Since /api/frames moved to the frames-relay socket
+    # the Caddyfile no longer reads it (the relay does); APK_FRAMES_UPSTREAM
+    # still overrides the whole address.
     env_file:
       - ../../../POD.THICK/NODE.BareMetal/Docker/orchestrator.env
     # Pass-through only: a variable left unset here stays unset in the container,
