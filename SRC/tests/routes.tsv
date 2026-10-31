@@ -21,8 +21,9 @@ apk	GET	/APK:Softapps/TIME/TIME.gantt/unsaved.json	n	200	web-static	/APK:Softapp
 apk	GET	/APK:Softapps/TIME/TIME.gantt/index.html	n	200	web-static	/APK:Softapps/TIME/TIME.gantt/index.html
 # -- the editor's API (frames.sock) and the OS's API
 apk	GET	/api/frames/tree	n	200	frames	/api/frames/tree
-apk	POST	/api/frames/save	n	401	-	-
-apk	POST	/api/frames/save	y	200	frames	/api/frames/save
+# /api/frames/* has no write behind it since PLAN-3427.01; the door still guards it
+apk	POST	/api/frames/tree	n	401	-	-
+apk	POST	/api/frames/tree	y	200	frames	/api/frames/tree
 apk	GET	/api/os/tree	n	200	os-api	/api/os/tree
 apk	POST	/api/os/build	n	401	-	-
 apk	POST	/api/os/build	y	200	os-api	/api/os/build

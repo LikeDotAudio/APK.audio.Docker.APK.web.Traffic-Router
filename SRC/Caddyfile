@@ -34,9 +34,10 @@
 # is Storage-Broker's port in POD.database: the shell worked because SOME
 # broker was there. Same-origin `/mqtt` cannot land on the wrong one.
 #
-# ⚠️ AUTH IS AT THE DOOR, BECAUSE NOTHING BEHIND IT HAS ANY. `POST
-#    /api/frames/save` writes panel files, server.py's POST/PUT routes write
-#    Artifacts, bench programs and GANTT projects and start build tasks, and
+# ⚠️ AUTH IS AT THE DOOR, BECAUSE NOTHING BEHIND IT HAS ANY. server.py's
+#    POST/PUT routes write Artifacts, bench programs and GANTT projects and
+#    start build tasks (the orchestrator's panel save is gone, PLAN-3427.01:
+#    /api/frames/* is read-only and panels are on the bus), and
 #    DockTor holds docker.sock (and is not routed here at all). Every non-reading
 #    method on any path needs the bench credential below. Reads stay open,
 #    because the static site publishes the same answers as files anyway.
