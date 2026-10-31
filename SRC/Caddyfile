@@ -11,6 +11,7 @@
 # never both. Each now owns a prefix and this file routes on it (PLAN-3314.01):
 #     /api/frames/*   the orchestrator (later its own frames-api container)
 #     /api/os/*       os-api (WEB.OsApi) — server.py, which folds /api/os/x back to /api/x
+#     /discovery*     os-api's relay to the Discovery Engine's status page (:8120)
 #     /mqtt           the portal broker (DATABUS.Broker.MQTT), WebSocket listener
 #     /manager/*      NOT routed: DockTor stays loopback-only (PLAN-3361.01)
 #     /plugins*       the node's plugin gateway on :8100, via the relay socket (PLAN-3404.01)
@@ -226,6 +227,16 @@
 
 	# ---- the OS's API: server.py in os-api --------------------------------
 	import os_api
+
+	# ---- the Discovery Engine's status page, relayed by os-api --------------
+	# The engine serves it on the host's :8120 (host networking); os-api's
+	# /discovery/ relay (WEB.OsApi osapi/routes_discovery.py) reaches it through
+	# the ufw rule for 172.17.0.1:8120, and the OS's Discovery Engine window
+	# opens /discovery/. Its buttons POST (scan, kick, resurrect): guard_writes
+	# asks for the bench credential like every other write.
+	handle /discovery* {
+		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080}
+	}
 
 	# ---- the bus ------------------------------------------------------------
 	# The broker's WebSocket listener. The Upgrade is proxied as-is; Caddy needs

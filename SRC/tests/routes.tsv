@@ -31,6 +31,10 @@ apk	POST	/api/os/build	y	200	os-api	/api/os/build
 apk	GET	/mqtt	n	200	broker	/mqtt	APK-Bus: /mqtt
 apk	GET	/manager/	n	404	-	-
 apk	GET	/manager	n	404	-	-
+apk	GET	/discovery/	n	200	os-api	/discovery/
+apk	GET	/discovery/api/status	n	200	os-api	/discovery/api/status
+apk	POST	/discovery/api/scan	n	401	-	-
+apk	POST	/discovery/api/scan	y	200	os-api	/discovery/api/scan
 # -- the node's plugin gateway (node.sock)
 apk	GET	/plugins	n	200	node	/plugins
 apk	GET	/plugins/aes67/config	n	200	node	/plugins/aes67/config
