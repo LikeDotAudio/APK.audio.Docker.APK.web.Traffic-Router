@@ -41,7 +41,7 @@ Writes need the credential: mint a hash with `docker run --rm portal-gateway:loc
    404 or when os-api is down — no softapp named); `/api/frames/*` → `unix//run/apk-frames/frames.sock`;
    `os_api`; `APK-Bus` header and `/mqtt` → `broker:9001`; `/manager*` → 404 text; `/plugins*` → first the
    `plugin_pages` snippet (`/plugins/<token>/ui/*` → `<token>.sock`, by prefix), else `node.sock`;
-   `/plugins/snmp/api/*` → `snmp:8140`; `/plugins/snmp/ui*` → 302 to the NETWORK.Switch softapp;
+   `/plugins/snmp/api/*` → `snmp:8140` (SNMP has no page: its `ui_path` is the NETWORK.Switch softapp);
    `/scan-api/<name>.php` and `…/api/<name>.php` → `scan-api:9000` by FastCGI, by prefix; `/api/tree.json`,
    `/api/grabbag` → web-static; legacy `/api/*` → os-api with `Deprecation`/`Sunset` headers; everything else →
    web-static.

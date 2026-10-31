@@ -14,7 +14,7 @@ The web tier's single published port: a Caddy gateway that routes one origin (`a
 | DATABUS.Broker.MQTT (`broker:9001`) | `/mqtt` WebSocket; `APK-Bus: /mqtt` header | Customer–Supplier |
 | NODE.BareMetal frames-relay | unix sockets `frames.sock`, `node.sock`, `aes67.sock` in shared volume `apkaudio_frames-socket` | Customer–Supplier via shared volume |
 | PLUGIN.AES67 | `/plugins/aes67/ui/*` via `aes67.sock` | Customer–Supplier (deliberate port exception) |
-| PLUGIN.SNMP / NETWORK.Switch softapp | `/plugins/snmp/api/*` → `snmp:8140`; `/plugins/snmp/ui` redirect to the softapp path | Customer–Supplier |
+| PLUGIN.SNMP | `/plugins/snmp/api/*` → `snmp:8140` | Customer–Supplier |
 | SCANALYZER.Like.audio scan-api | FastCGI `scan-api:9000`, three named PHP scripts | Customer–Supplier |
 | DATABUS.Broker.MQTT portal-broker compose | `include:`s this compose; host overlay must come after its host overlay | Upstream owner of startup order |
 | OS `sound-site.js` | `apk.<rest>` ⇒ `apk-sound.<rest>` naming rule | Shared Kernel by convention |
@@ -22,7 +22,7 @@ The web tier's single published port: a Caddy gateway that routes one origin (`a
 ## Scorecard
 | Category | Score (0–3) | Finding |
 |---|---|---|
-| Coupling & Cohesion | 2 | Delivered 2026-10-30: the GANTT folder, Scanalyzer's script names and the AES67 token are gone from the routes (writable overlay, prefix routes). Left: the SNMP compatibility redirect names the NETWORK.Switch softapp path until PLUGIN.SNMP advertises it (handoff filed). |
+| Coupling & Cohesion | 3 | Delivered 2026-10-30: the GANTT folder, Scanalyzer's script names, the AES67 token and the SNMP softapp redirect are gone from the routes (writable overlay, prefix routes; PLUGIN.SNMP advertises its own `ui_path`). |
 | Boundary Integrity | 2 | It is the HTTP anti-corruption point (one origin, auth at the door, admin API off); it still rewrites two path spellings for backends (`/Softapps/` → `/APK:Softapps/` for os-api, `<name>.php` for FastCGI), which is the door's job but is backend shape. |
 | Duplication Control | 3 | Snippets keep the two sites from drifting, and the GANTT path is no longer mirrored from server.py. |
 | Testing & Contracts | 3 | `SRC/tests/run.sh`: a 56-row route table (method, path → upstream/status, every unauthenticated write a 401) run against the built image, plus the access-log check. |

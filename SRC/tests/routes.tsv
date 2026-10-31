@@ -42,9 +42,9 @@ apk	GET	/plugins/aes67/ui/config	n	200	aes67	/config
 apk	POST	/plugins/aes67/ui/api/senders	n	401	-	-
 apk	POST	/plugins/aes67/ui/api/senders	y	200	aes67	/api/senders
 apk	GET	/plugins/no-such-plugin/ui/	n	502	-	-
-# -- SNMP: the page is the NETWORK.Switch softapp; the engine's API keeps its prefix
-apk	GET	/plugins/snmp/ui	n	302	-	/APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html
-apk	GET	/plugins/snmp/ui/	n	302	-	/APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html
+# -- SNMP: no page (its ui_path is the softapp); the engine's API keeps its prefix
+apk	GET	/plugins/snmp/ui	n	308	-	/plugins/snmp/ui/
+apk	GET	/plugins/snmp/ui/	n	502	-	-
 apk	GET	/plugins/snmp/api/state	n	200	snmp	/plugins/snmp/api/state
 apk	POST	/plugins/snmp/api/set	n	401	-	-
 # -- Scanalyzer's scan-api (FastCGI), by prefix: scan-api decides which names exist

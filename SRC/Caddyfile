@@ -14,7 +14,7 @@
 #     /mqtt           the portal broker (DATABUS.Broker.MQTT), WebSocket listener
 #     /manager/*      NOT routed: DockTor stays loopback-only (PLAN-3361.01)
 #     /plugins*       the node's plugin gateway on :8100, via the relay socket (PLAN-3404.01)
-#     /plugins/<t>/ui/*  a plugin's own page, <t>.sock by prefix — AES67 (PLAN-3403.01); SNMP's redirects to the NETWORK.Switch softapp
+#     /plugins/<t>/ui/*  a plugin's own page, <t>.sock by prefix — AES67 (PLAN-3403.01)
 #     /scan-api/*     Scanalyzer's corpus API (scan-api, FastCGI), and the app's own …/api/<name>.php, by prefix (PLAN-3424.01)
 #     PUT/GET …Softapps/…  the tree's writable overlay: os-api first (GANTT saves today)
 #     /api/*          legacy, unprefixed: os-api, deprecated, Sunset 2027-05-01
@@ -273,13 +273,10 @@
 	# ---- a plugin's own page: the `plugin_pages` snippet, imported INSIDE
 	# /plugins* above, so it is tried before the node's gateway.
 
-	# SNMP HAS NO PAGE OF ITS OWN any more (PLAN-3416.01): switch-gui serves
-	# only its JSON API, and proxying /plugins/snmp/ui/ to it handed back a
-	# JSON note (LOOSE-snmp-ui-route-empty). The switch UI is the NETWORK.Switch
-	# softapp on web-static, so an old link to the plugin's page is sent there;
-	# it reaches the engine same-origin at /plugins/snmp/ (SWITCH/js/state.js).
-	@snmp_ui path /plugins/snmp/ui /plugins/snmp/ui/*
-	redir @snmp_ui /APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html 302
+	# NO /plugins/snmp/ui REDIRECT any more: SNMP has no page (PLAN-3416.01) and
+	# PLUGIN.SNMP now advertises the NETWORK.Switch softapp itself as its
+	# `ui_path` in incoming/api (f86b147), so nothing is sent to the old path. It
+	# falls to plugin_pages like any token, and with no snmp.sock that is a 502.
 	# THE SWITCH ENGINE'S API, prefix KEPT. Since PLAN-3416.01 the switch UI is
 	# the NETWORK.Switch softapp and switch-gui serves only its JSON API, which
 	# answers both bare and under /plugins/snmp (it strips the prefix itself).
