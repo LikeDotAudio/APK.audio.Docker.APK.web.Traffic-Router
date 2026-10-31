@@ -58,6 +58,8 @@ services:
       - APK_SNMP_UPSTREAM
       # /scan-api/ and Scanalyzer's …/api/<name>.php — see the Caddyfile.
       - APK_SCAN_API_UPSTREAM
+      # /api/files/* — Storage-Portal's file store (DATABASE.server.SQL).
+      - APK_FILES_UPSTREAM
     volumes:
       # `tls internal` mints a local CA and keeps it here. Without a volume every
       # recreate is a new CA, and a browser that trusted the last one refuses.

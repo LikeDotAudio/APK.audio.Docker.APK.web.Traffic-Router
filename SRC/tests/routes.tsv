@@ -55,6 +55,11 @@ apk	GET	/APK:Softapps/SCAN/Web_Front/dist/api/get_peaks.php	n	200	scan-api	/get_
 apk	POST	/scan-api/upload_peak.php	n	401	-	-
 apk	POST	/scan-api/upload_peak.php	y	200	scan-api	/upload_peak.php
 apk	GET	/scan-api/../etc/passwd.php	n	200	web-static	-
+# -- Storage-Portal's file store: reads open, PUT behind the credential, path kept whole
+apk	GET	/api/files/sample_conversion/j1/kick.aif	n	200	storage-portal	/api/files/sample_conversion/j1/kick.aif
+apk	PUT	/api/files/sample_conversion/j1/kick.aif	n	401	-	-
+apk	PUT	/api/files/sample_conversion/j1/kick.aif	y	200	storage-portal	/api/files/sample_conversion/j1/kick.aif
+sound	PUT	/api/files/sample_conversion/j1/kick.aif	y	200	web-static	/api/files/sample_conversion/j1/kick.aif
 # -- the editor's snapshots are files, and the legacy /api/* shim (deprecated)
 apk	GET	/api/tree.json	n	200	web-static	/api/tree.json
 apk	GET	/api/grabbag	n	200	web-static	/api/grabbag

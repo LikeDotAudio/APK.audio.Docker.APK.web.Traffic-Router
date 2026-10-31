@@ -49,6 +49,7 @@ docker run -d --name "$ID-gw" --network "$ID" \
     --network-alias apk.local --network-alias apk-sound.local \
     -v "$ID-sock:/run/apk-frames" \
     -e APK_GATEWAY_PASSWORD_HASH="$HASH" \
+    -e APK_FILES_UPSTREAM=os-api:8081 \
     "$IMAGE" >/dev/null
 
 echo "== routes ($HERE/routes.tsv)"

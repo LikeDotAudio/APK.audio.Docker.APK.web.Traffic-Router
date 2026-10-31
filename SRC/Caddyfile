@@ -17,6 +17,7 @@
 #     /plugins/<t>/ui/*  a plugin's own page, <t>.sock by prefix — AES67 (PLAN-3403.01)
 #     /scan-api/*     Scanalyzer's corpus API (scan-api, FastCGI), and the app's own …/api/<name>.php, by prefix (PLAN-3424.01)
 #     PUT/GET …Softapps/…  the tree's writable overlay: os-api first (GANTT saves today)
+#     /api/files/*    Storage-Portal's file store (SampleConversion's audio, by URL)
 #     /api/*          legacy, unprefixed: os-api, deprecated, Sunset 2027-05-01
 # THE ROUTE CONTRACT IS TESTED: SRC/tests/routes.tsv is (method, path) → who
 # answers; SRC/tests/run.sh builds this image and sends every row through it.
@@ -159,7 +160,7 @@
 	@not_legacy_api {
 		not {
 			path /api/*
-			not path /api/os/* /api/frames/* /api/tree.json /api/grabbag
+			not path /api/os/* /api/frames/* /api/files/* /api/tree.json /api/grabbag
 		}
 	}
 	log_skip @not_legacy_api
@@ -312,6 +313,21 @@
 	}
 
 	# ---- the sound site: NOT HERE, it is the next address block -------------
+
+	# ---- the file store: Storage-Portal's /api/files/ (owner's decision 2026-10-30)
+	# SampleConversion's audio moves BY URL: the convert page PUTs the source
+	# here through its own origin, the worker (in-network) GETs it from
+	# http://Storage-Portal/api/files/… and PUTs the result beside it. Path kept
+	# whole. The PUT is a write, so guard_writes asks for the bench credential
+	# HERE, and the request then reaches Storage-Portal from this container — an
+	# in-network client, which Storage-Portal accepts (its door is this one's
+	# rule: in-network, or the gateway credential). Storage-Portal owns the
+	# rest: the prefix allow-list, safe segments, the 128 MiB cap, 409 on an
+	# existing name. Without this line /api/files/ fell to the legacy /api/*
+	# shim and os-api 404'd it.
+	handle /api/files/* {
+		reverse_proxy {$APK_FILES_UPSTREAM:Storage-Portal:80}
+	}
 
 	# ---- the editor's SNAPSHOTS: files under /api/, not routes --------------
 	# FrontEnd/index.html falls back to `./api/tree.json` when /api/frames/tree

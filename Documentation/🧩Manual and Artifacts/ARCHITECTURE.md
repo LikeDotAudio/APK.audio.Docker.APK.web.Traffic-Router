@@ -42,7 +42,7 @@ Writes need the credential: mint a hash with `docker run --rm portal-gateway:loc
    `os_api`; `APK-Bus` header and `/mqtt` → `broker:9001`; `/manager*` → 404 text; `/plugins*` → first the
    `plugin_pages` snippet (`/plugins/<token>/ui/*` → `<token>.sock`, by prefix), else `node.sock`;
    `/plugins/snmp/api/*` → `snmp:8140` (SNMP has no page: its `ui_path` is the NETWORK.Switch softapp);
-   `/scan-api/<name>.php` and `…/api/<name>.php` → `scan-api:9000` by FastCGI, by prefix; `/api/tree.json`,
+   `/scan-api/<name>.php` and `…/api/<name>.php` → `scan-api:9000` by FastCGI, by prefix; `/api/files/*` → `Storage-Portal:80` (the file store); `/api/tree.json`,
    `/api/grabbag` → web-static; legacy `/api/*` → os-api with `Deprecation`/`Sunset` headers; everything else →
    web-static.
 4. **`apk-sound.local`** — only `local_site`, `guard_writes`, `os_api`, `web_static`.
@@ -55,6 +55,7 @@ browser ──https:443──▶ Portal-Gateway ─┬─ os-api:8080          (
                                        ├─ broker:9001 /mqtt    (DATABUS.Broker.MQTT, Broker-Mosquitto)
                                        ├─ scan-api:9000        (Scanalyzer php-fpm)
                                        ├─ snmp:8140            (PLUGIN.SNMP)
+                                       ├─ Storage-Portal:80 /api/files/  (DATABASE.server.SQL)
                                        └─ /run/apk-frames/*.sock ─▶ frames-relay (NODE.BareMetal)
                                               frames.sock → orchestrator 127.0.0.1:$APK_FRAMES_PORT
                                               node.sock   → supervisor :8100 (/plugins only)
