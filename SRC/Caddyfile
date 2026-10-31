@@ -14,8 +14,13 @@
 #     /mqtt           the portal broker (DATABUS.Broker.MQTT), WebSocket listener
 #     /manager/*      NOT routed: DockTor stays loopback-only (PLAN-3361.01)
 #     /plugins*       the node's plugin gateway on :8100, via the relay socket (PLAN-3404.01)
-#     /plugins/<t>/ui/*  a plugin's own page — AES67 (PLAN-3403.01); SNMP's redirects to the NETWORK.Switch softapp
-#     /scan-api/*     Scanalyzer's corpus API (scan-api, FastCGI), and the app's own …/api/<name>.php (PLAN-3424.01)
+#     /plugins/<t>/ui/*  a plugin's own page, <t>.sock by prefix — AES67 (PLAN-3403.01); SNMP's redirects to the NETWORK.Switch softapp
+#     /scan-api/*     Scanalyzer's corpus API (scan-api, FastCGI), and the app's own …/api/<name>.php, by prefix (PLAN-3424.01)
+#     PUT/GET …Softapps/…  the tree's writable overlay: os-api first (GANTT saves today)
+#     /api/*          legacy, unprefixed: os-api, deprecated, Sunset 2027-05-01
+# THE ROUTE CONTRACT IS TESTED: SRC/tests/routes.tsv is (method, path) → who
+# answers; SRC/tests/run.sh builds this image and sends every row through it.
+# A route changed here without a row there is an untested route.
 #     everything else web-static (WEB.Frontend-Assets) — nginx over FrontEnd, OS and the static Softapps
 # and a SECOND SITE, `apk-sound.local`, for the frames that make sound: web-static
 # and os-api's reads only, so a stuck Sampler runs in another process than the
@@ -37,7 +42,7 @@
 # ⚠️ THE DEFAULT CREDENTIAL IS A LOCK, NOT A PASSWORD. The hash below was made
 #    from 48 random bytes that were then thrown away, so until
 #    APK_GATEWAY_PASSWORD_HASH is set every write is refused with 401. Mint one:
-#        docker run --rm caddy:2-alpine caddy hash-password
+#        docker run --rm portal-gateway:local caddy hash-password
 #    and pass it through the environment — never commit a real one here. In a
 #    compose `.env` or shell export, each `$` of the hash is `$$`.
 
@@ -115,6 +120,29 @@
 	}
 }
 
+# ---- a plugin's own page: /plugins/<token>/ui/ (PLAN-3403.01) ----------------
+# BY PREFIX, NOT BY NAME (audit 2026-10-30): the token picks the relay socket
+# `<token>.sock` in the shared volume, so a second plugin with a page needs a
+# relay line in NODE.BareMetal and its `ui_path` in its incoming/api — no edit
+# here. Today only AES67 has one (`aes67.sock`); a token with no socket is a
+# 502. The token is `[a-z0-9_-]+`, so it can never name a path outside the
+# socket folder. The prefix is STRIPPED, so the page sees the root it always
+# saw; it uses relative URLs, so its assets and API calls stay under the
+# prefix. Imported inside `handle /plugins*` (the shell's site) and tried there
+# first, because Caddy sorts a regexp matcher after every path matcher. Writes
+# need the credential here too. APK_PLUGIN_UI_DIR re-points the socket folder.
+# The bare `…/ui` (no slash) is redirected first: relative URLs resolved
+# against it would land on /plugins/<token>/api/… — the node, not the page.
+(plugin_pages) {
+	@plugin_ui_bare path_regexp ^/plugins/[a-z0-9_-]+/ui$
+	redir @plugin_ui_bare {path}/ 308
+	@plugin_ui path_regexp plugin_ui ^/plugins/([a-z0-9_-]+)/ui/
+	handle @plugin_ui {
+		uri strip_prefix /plugins/{re.plugin_ui.1}/ui
+		reverse_proxy unix/{$APK_PLUGIN_UI_DIR:/run/apk-frames}/{re.plugin_ui.1}.sock
+	}
+}
+
 # ---- the shell's site ---------------------------------------------------------
 # `apk.local` is what the bench resolves; override APK_SITE_ADDRESS for any
 # other name.
@@ -122,40 +150,54 @@
 	import local_site
 	import guard_writes
 
-	# THE ONE WRITE THAT IS NOT UNDER /api/. The GANTT editor saves with a PUT
-	# to its own file name, so the request arrives as
-	# `/APK:Softapps/TIME/TIME.gantt/<project>.json` (or the `/Softapps/`
-	# spelling) — a path the static catch-all
-	# would hand to nginx, which answers 405 and the save is lost. server.py's
-	# do_PUT is the handler for exactly that path, so the PUT goes to os-api,
-	# behind the same credential as every other write (guard_writes, above).
-	# Caddy matches the unescaped path, so the `%3A` spelling lands here too.
-	# ⚠️ The path is server.py's GANTT_PROJECTS_ROOT (GANTT_URL_DIRS), kept in
-	#    step with it (PLAN-3360.01).
-	@gantt_saves {
-		method PUT
-		path /APK:Softapps/TIME/TIME.gantt/* /Softapps/TIME/TIME.gantt/*
+	# The access log carries legacy /api/* hits only (see that block): every
+	# other request is skipped, so the log is a caller list, not traffic.
+	log {
+		output stderr
+		format json
 	}
-	handle @gantt_saves {
+	@not_legacy_api {
+		not {
+			path /api/*
+			not path /api/os/* /api/frames/* /api/tree.json /api/grabbag
+		}
+	}
+	log_skip @not_legacy_api
+
+	# ---- the Softapps tree's WRITABLE OVERLAY: os-api -------------------------
+	# web-static serves the Softapps tree read-only, from its image. os-api owns
+	# the writable overlay of the same tree (today one folder: the GANTT editor's
+	# projects, in its `os-gantt` volume), and server.py's do_PUT decides which
+	# paths it accepts — a PUT anywhere else is its 400, never a silent loss.
+	# So the router names NO softapp and NO folder (audit 2026-10-30): a softapp
+	# that gains a writable folder in os-api needs no edit here.
+	#   WRITES: every PUT into the tree goes to os-api, behind the credential
+	#   (guard_writes, above). nginx would only 405 it. Caddy matches the
+	#   unescaped path, so the `%3A` spelling lands here too.
+	@overlay_writes {
+		method PUT
+		path /APK:Softapps/* /Softapps/*
+	}
+	handle @overlay_writes {
 		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080}
 	}
-
-	# AND THE SAVE IS READ BACK FROM WHERE IT WENT (LOOSE-gantt-save-not-served-back).
-	# The PUT above lands in os-api's `os-gantt` volume; a GET of the same name
-	# used to fall to the static catch-all, i.e. web-static's BAKED copy, so a
-	# saved project reloaded as the one in the image and the save looked lost.
-	# A project read asks os-api first and only a 404 (never saved on this node:
-	# the volume starts empty) falls back to web-static's shipped file. Only
-	# `*.json` directly in the folder — the editor's own pages and scripts are
-	# web-static's. Both spellings are sent to os-api as `/APK:Softapps/…`, the
-	# one its REPO_URL_PREFIXES answers (`/Softapps/…` is not a route there).
-	@gantt_reads {
+	#   READS of a `*.json` in the tree are read back from where a save went
+	#   (LOOSE-gantt-save-not-served-back): os-api first, and web-static's shipped
+	#   file when os-api has none (404: never saved on this node, or not a
+	#   writable folder at all — os-api's Softapps tree holds only the overlay).
+	#   `lb_policy first` with web-static as the second upstream keeps the read
+	#   working while os-api is DOWN, not only when it 404s. Both spellings are
+	#   sent as `/APK:Softapps/…`, the one os-api's REPO_URL_PREFIXES answers.
+	@overlay_reads {
 		method GET HEAD
-		path_regexp gantt_read ^/(?:APK:)?Softapps/TIME/TIME\.gantt/([^/]+\.json)$
+		path_regexp overlay ^/(?:APK:)?Softapps/(.+\.json)$
 	}
-	handle @gantt_reads {
-		rewrite * /APK:Softapps/TIME/TIME.gantt/{re.gantt_read.1}
-		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080} {
+	handle @overlay_reads {
+		rewrite * /APK:Softapps/{re.overlay.1}
+		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080} {$APK_STATIC_UPSTREAM:web-static:80} {
+			lb_policy first
+			lb_try_duration 2s
+			fail_duration 10s
 			@unsaved status 404
 			handle_response @unsaved {
 				reverse_proxy {$APK_STATIC_UPSTREAM:web-static:80}
@@ -220,25 +262,17 @@
 	# the rest of :8100 (`/agents/<name>/start`, …) can restart agents, has no
 	# auth, and stays off the web. The refresh POST is a write and needs the
 	# bench credential like every other (guard_writes).
+	# (A plugin's own page is matched first INSIDE this block — next section.)
 	handle /plugins* {
-		reverse_proxy {$APK_NODE_UPSTREAM:unix//run/apk-frames/node.sock}
+		import plugin_pages
+		handle {
+			reverse_proxy {$APK_NODE_UPSTREAM:unix//run/apk-frames/node.sock}
+		}
 	}
 
-	# ---- a plugin's own page: /plugins/<token>/ui/ (PLAN-3403.01) -------------
-	# The one plugin with a web page of its own, behind this door instead of
-	# on a host port of its own. handle_path STRIPS the prefix, so the page
-	# sees the root it always saw; it uses relative URLs, so its assets and API
-	# calls stay under the prefix. More specific than /plugins*, so Caddy's sort
-	# tries it first. Writes need the credential here too.
-	#   AES67 is host-networked (it opens the card and joins multicast) and
-	#   bound to the host's loopback: the relay's aes67.sock, as above.
-	# The bare `…/ui` (no slash) is redirected first: relative URLs resolved
-	# against it would land on /plugins/<token>/api/… — the node, not the page.
-	@plugin_ui_bare path /plugins/aes67/ui
-	redir @plugin_ui_bare {path}/ 308
-	handle_path /plugins/aes67/ui/* {
-		reverse_proxy {$APK_AES67_UPSTREAM:unix//run/apk-frames/aes67.sock}
-	}
+	# ---- a plugin's own page: the `plugin_pages` snippet, imported INSIDE
+	# /plugins* above, so it is tried before the node's gateway.
+
 	# SNMP HAS NO PAGE OF ITS OWN any more (PLAN-3416.01): switch-gui serves
 	# only its JSON API, and proxying /plugins/snmp/ui/ to it handed back a
 	# JSON note (LOOSE-snmp-ui-route-empty). The switch UI is the NETWORK.Switch
@@ -256,16 +290,18 @@
 	}
 
 	# ---- Scanalyzer's corpus API: its own stack (PLAN-3424.01) --------------
-	# php-fpm in SCANALYZER.Like.audio/Docker, `scan-api:9000`, holding exactly
-	# db_status.php, get_peaks.php and upload_peak.php at /srv/scan-api. Two
-	# spellings reach it: /scan-api/<name>.php, and the one the built app
-	# actually fetches — `./api/<name>.php` beside its own page, at whatever
-	# depth it is served (…/Web_Front/dist/api/get_peaks.php). Without this the
-	# second went to web-static, which used to hand the PHP source back as text.
-	# The three NAMES are the whole surface: any other .php is web-static's 404.
-	# FastCGI straight from here, no nginx between. upload_peak is a POST and
-	# needs the bench credential like every other write (guard_writes).
-	@scan_api path_regexp scan ^(?:/scan-api|.*/api)/(db_status|get_peaks|upload_peak)\.php$
+	# php-fpm in SCANALYZER.Like.audio/Docker, `scan-api:9000`, scripts at
+	# /srv/scan-api. Two spellings reach it: /scan-api/<name>.php, and the one the
+	# built app actually fetches — `./api/<name>.php` beside its own page, at
+	# whatever depth it is served (…/Web_Front/dist/api/get_peaks.php). Without
+	# this the second went to web-static, which used to hand the PHP source back
+	# as text. BY PREFIX, NOT BY NAME (audit 2026-10-30): scan-api decides which
+	# scripts exist (an unknown one is php-fpm's 404), so a new endpoint there
+	# needs no edit here — and no `.php` under an `api/` folder ever reaches
+	# web-static. The name is `[A-Za-z0-9_-]+`: no `..`, no sub-folders.
+	# FastCGI straight from here, no nginx between. A POST is a write and needs
+	# the bench credential like every other (guard_writes).
+	@scan_api path_regexp scan ^(?:/scan-api|.*/api)/([A-Za-z0-9_-]+)\.php$
 	handle @scan_api {
 		rewrite * /{re.scan.1}.php
 		reverse_proxy {$APK_SCAN_API_UPSTREAM:scan-api:9000} {
@@ -302,7 +338,19 @@
 	# the three colliding names is among them — so they go to os-api rather than
 	# 404. The editor's old `/api/tree` lands here too and gets the OS's answer,
 	# which is the point of the rename: nothing should still be asking.
+	#
+	# DEPRECATED, WITH A DATE (audit 2026-10-30). Every hit says so to its caller
+	# (`Deprecation`, `Sunset`, RFC 8594) and is the ONLY request this site
+	# writes to the access log (stderr, JSON, `legacy_api: true`), so
+	#     docker logs Portal-Gateway 2>&1 | grep legacy_api
+	# is the list of callers still to move to /api/os/. On the Sunset date the
+	# block goes, and what still asks gets web-static's 404. Move the date only
+	# with a reason in this comment.
 	handle /api/* {
+		header Deprecation "@1793318400"
+		header Sunset "Sat, 01 May 2027 00:00:00 GMT"
+		header Link "</api/os/>; rel=\"successor-version\""
+		log_append legacy_api true
 		reverse_proxy {$APK_OS_UPSTREAM:os-api:8080}
 	}
 

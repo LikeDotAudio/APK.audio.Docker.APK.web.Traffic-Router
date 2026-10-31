@@ -13,7 +13,7 @@
 #    APK_GATEWAY_PASSWORD_HASH is set; until then writes are locked, not open.
 #    Widen with APK_GATEWAY_BIND=0.0.0.0 deliberately, never by editing this.
 # ⚠️ WRITES ARE REFUSED UNTIL A HASH IS SET (see the Caddyfile). Mint one with
-#        docker run --rm caddy:2-alpine caddy hash-password
+#        docker run --rm portal-gateway:local caddy hash-password
 #    and export it; in a compose `.env` beside this file, write each `$` as `$$`.
 
 # ONE PROJECT WITH THE REST (`apk-audio`): `os-api`, `web-static` and `broker`
@@ -50,10 +50,11 @@ services:
       - APK_OS_UPSTREAM
       - APK_MQTT_UPSTREAM
       - APK_STATIC_UPSTREAM
-      # /plugins* (the node's :8100) and the two plugin pages under
-      # /plugins/<token>/ui/ — see the Caddyfile.
+      # /plugins* (the node's :8100) and the plugin pages under
+      # /plugins/<token>/ui/ (the relay's `<token>.sock` in APK_PLUGIN_UI_DIR,
+      # default /run/apk-frames) — see the Caddyfile.
       - APK_NODE_UPSTREAM
-      - APK_AES67_UPSTREAM
+      - APK_PLUGIN_UI_DIR
       - APK_SNMP_UPSTREAM
       # /scan-api/ and Scanalyzer's …/api/<name>.php — see the Caddyfile.
       - APK_SCAN_API_UPSTREAM
@@ -64,7 +65,7 @@ services:
         source: gateway-data
         target: /data
       # the relay's sockets (NODE.BareMetal's frames-relay): /api/frames, /plugins and
-      # /plugins/aes67/ui go through them, not through the host firewall
+      # /plugins/<token>/ui (aes67.sock today) go through them, not through the host firewall
       - type: volume
         source: frames-socket
         target: /run/apk-frames

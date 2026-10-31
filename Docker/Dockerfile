@@ -9,7 +9,10 @@
 # routes change by rebuild and never by a live POST — and an image that carries
 # its own routes is the same gateway wherever it is pulled. PLAN-3314.01.
 
-FROM caddy:2-alpine
+# PINNED (audit 2026-10-30): the version the bench was last built and route-tested
+# on, by tag AND index digest, so a rebuild is the same Caddy. Bump: pull the new
+# `caddy:2.x.y-alpine`, copy its RepoDigest here, run SRC/tests/run.sh.
+FROM caddy:2.11.4-alpine@sha256:6aeddd44c3078b0f9a35206472a11420648a79c184603ef95957d0a20044cb2b
 
 COPY SRC/Caddyfile /etc/caddy/Caddyfile
 

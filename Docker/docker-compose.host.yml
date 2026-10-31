@@ -7,8 +7,13 @@
 # stack, where `broker` stops resolving. So `/mqtt` goes to the host instead. The
 # host broker uses the authenticated mosquitto.conf; a browser on the bus then
 # needs the credential the retained-config override supplies.
-# ⚠️ 9001 ON THE HOST is also what Storage-Broker publishes. Two brokers cannot
-#    both listen there; this overlay does not settle which one it reaches.
+# WHICH BROKER: Broker-Mosquitto, the one broker (DATABUS.Broker.MQTT). Under
+# that overlay it is `network_mode: host` with the authenticated mosquitto.conf,
+# whose `listener 9001` websockets IS host:9001. Storage-Broker and
+# Portal-Broker are decommissioned (their names survive only as network
+# aliases on the bridge), so nothing else can hold 9001 — if something does,
+# Broker-Mosquitto fails to bind, which is the loud failure, not a silent
+# wrong broker. Settled 2026-10-30 (audit).
 
 services:
   gateway:

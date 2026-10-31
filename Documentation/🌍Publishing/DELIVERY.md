@@ -3,14 +3,25 @@
 | | |
 |---|---|
 | **Built by** | `docker compose … build` on the bench, from the stack root (`context: ..`). Nothing else is copied in. |
-| **Tested by** | `RUN caddy validate` in `Docker/Dockerfile` — a Caddyfile that does not parse fails the build. No other tests. The monorepo's smoke run records its result in [SMOKE.md](../🧩Manual%20and%20Artifacts/SMOKE.md). |
+| **Tested by** | `PODS/POD.THIN/WEB.Traffic-Router/SRC/tests/run.sh` — the route contract (`SRC/tests/routes.tsv`) against the built image, on a throwaway network with stub upstreams; and `RUN caddy validate` in `Docker/Dockerfile` — a Caddyfile that does not parse fails the build. The monorepo's smoke run records its result in [SMOKE.md](../🧩Manual%20and%20Artifacts/SMOKE.md). |
 | **Started by** | `DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml` (`include:`), DockTor, or `WEB.Frontend-Assets/SRC/launcher/launch.py` (adds `docker-compose.host.yml` on host networking). |
 | **Lands at** | container `Portal-Gateway`, image `portal-gateway:local`, `127.0.0.1:443` by default; `https://apk.local/` and `https://apk-sound.local/`. Volumes `apkaudio_gateway-data` (local CA) and `apkaudio_frames-socket` (shared with NODE.BareMetal's frames-relay). |
 | **Source** | https://github.com/LikeDotAudio/APK.audio.Docker.APK.web.Gateway.git, a submodule of APK.audio under `PODS/POD.THIN/`. Pushed by the root's `.apk.scripts/deploy_all.py`. |
 
 ## Not automated
 
-- No CI workflow and no registry: the image is built locally and never pushed anywhere.
+- No CI workflow (the route test is run by hand before push, like the root's checks) and no registry: the image is built locally and never pushed anywhere.
 - No public URL: `apk.local` is a bench name; resolving it and trusting the local CA are manual steps.
 - The password hash is set by hand in the environment; nothing provisions it.
 - Changing a route means rebuilding and recreating the container (`admin off`).
+
+## Delivered from the 2026-10-30 audit
+
+The gateway is the web tier's one published port in the THIN pod (`Portal-Gateway`, started with the portal broker's compose project `apk-audio`).
+
+- **Route contract test** — `SRC/tests/run.sh` builds the image and sends the 56 rows of `SRC/tests/routes.tsv` ((site, method, path, credential) → status, upstream, path seen / redirect target) through it on a throwaway internal network, with `SRC/tests/stub.py` answering as every upstream (HTTP, the relay's unix sockets, a minimal FastCGI responder). Covers 401 for every unauthenticated write on both sites, the overlay fallback, plugin pages, scan-api, `/manager` and the legacy shim, and checks the access log. Verified: `run.sh` → 56/56, PASS; a single local command, not CI (the root verifies nothing on purpose).
+- **Caddy pinned** — `Docker/Dockerfile` is `FROM caddy:2.11.4-alpine@sha256:6aeddd44…` (the version the bench built on) with the bump recipe beside it; hash-password hints use the built image. Verified: `docker build` + `caddy validate`.
+- **GANTT special case → the Softapps tree's writable overlay** — `SRC/Caddyfile` sends every `PUT …Softapps/*` to os-api (server.py's `do_PUT` decides which paths it accepts) and reads `…Softapps/**/*.json` from os-api first, falling back to web-static on a 404 *or when os-api is down* (`lb_policy first`). No softapp or folder is named, so the router no longer mirrors `GANTT_URL_DIRS`. Verified: route rows for both spellings, `%3A`, saved and unsaved reads.
+- **Scan-api and plugin pages by prefix** — `/scan-api/<name>.php` and `…/api/<name>.php` reach scan-api for any `[A-Za-z0-9_-]+` name (scan-api owns its list; no `.php` reaches web-static); `/plugins/<token>/ui/*` dials the relay's `<token>.sock` (`plugin_pages` snippet, inside `/plugins*`; `APK_PLUGIN_UI_DIR` replaces `APK_AES67_UPSTREAM`). Verified: route rows incl. a new script name, a missing plugin (502) and a traversal attempt. The SNMP `ui` redirect stays for old links until PLUGIN.SNMP advertises the softapp as its `ui_path` (handoff filed).
+- **Legacy `/api/*` dated and logged** — every hit carries `Deprecation`, `Sunset: Sat, 01 May 2027` and a `successor-version` link to `/api/os/`, and the access log (stderr, JSON) records only legacy hits, tagged `legacy_api`. Verified: header rows and the log check in `run.sh`.
+- **Which broker `/mqtt` reaches under the host overlay** — settled in `Docker/docker-compose.host.yml` and the README: Broker-Mosquitto's host listener on 9001, the one broker (Storage-Broker and Portal-Broker are decommissioned). The overlay order (after the broker's host overlay) is inherent to compose overlays and launch.py passes both.

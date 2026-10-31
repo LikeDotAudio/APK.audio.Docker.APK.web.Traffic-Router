@@ -9,22 +9,22 @@ The wiki — principles, architecture, delivery — is in [Documentation/](Docum
 |---|---|---|
 | `/api/frames/*` | the orchestrator, agent #25 on the BareMetal node, through NODE.BareMetal's `frames-relay` socket (`APK_FRAMES_UPSTREAM`, default `unix//run/apk-frames/frames.sock`; the relay dials `127.0.0.1:$APK_FRAMES_PORT` from `POD.THICK/NODE.BareMetal/Docker/orchestrator.env`, 8090 today) — a socket, because a host firewall drops bridge → host connections | writes |
 | `/api/os/*` | `os-api:8080` (`APK_OS_UPSTREAM`) — [WEB.OsApi](../WEB.OsApi/), whose `server.py` folds `/api/os/x` back to `/api/x` | writes |
-| `PUT /APK:Softapps/TIME/TIME.gantt/*`, `PUT /Softapps/TIME/TIME.gantt/*` | `os-api:8080` — the GANTT editor's save, server.py's `do_PUT` | writes |
-| `GET`/`HEAD` `/APK:Softapps/TIME/TIME.gantt/<name>.json` (either spelling) | `os-api:8080` first — the saved project in its `os-gantt` volume; a 404 there (never saved on this node) falls back to `web-static:80`'s baked file | — |
-| `/mqtt` | `broker:9001` (`APK_MQTT_UPSTREAM`) — the portal broker (`Portal-Broker`, POD.databus) | — |
+| `PUT /APK:Softapps/*`, `PUT /Softapps/*` | `os-api:8080` — the Softapps tree's **writable overlay**; server.py's `do_PUT` decides which paths it accepts (the GANTT editor's projects today). No softapp or folder is named here | writes |
+| `GET`/`HEAD` `…Softapps/**/<name>.json` (either spelling, sent as `/APK:Softapps/…`) | `os-api:8080` first — a saved file in its overlay (the `os-gantt` volume); a 404 there (never saved, or not a writable folder), or os-api down, falls back to `web-static:80`'s shipped file | — |
+| `/mqtt` | `broker:9001` (`APK_MQTT_UPSTREAM`) — Broker-Mosquitto, the one broker (DATABUS.Broker.MQTT); under the host overlay its host listener `host.docker.internal:9001` | — |
 | `/manager*` | not routed — a 404 that says to open DockTor at `http://127.0.0.1:8765/` on the bench (PLAN-3361.01) | — |
 | `/plugins*` | the node's plugin gateway on `:8100` (NODE.BareMetal's supervisor), through the relay's `node.sock` (`APK_NODE_UPSTREAM`, default `unix//run/apk-frames/node.sock`). Only `/plugins` is routed there; the rest of `:8100` can restart agents and stays off the web (PLAN-3404.01) | writes |
-| `/plugins/aes67/ui/*` | PLUGIN.AES67's pages, prefix stripped, through the relay's `aes67.sock` (`APK_AES67_UPSTREAM`); AES67 binds the host's loopback (PLAN-3403.01) | writes |
+| `/plugins/<token>/ui/*` | a plugin's own page, **by prefix**: prefix stripped, through the relay's `<token>.sock` in `APK_PLUGIN_UI_DIR` (default `/run/apk-frames`); `<token>` is `[a-z0-9_-]+`, a token with no socket is a 502. Only PLUGIN.AES67 has one today (`aes67.sock`; it binds the host's loopback, PLAN-3403.01). The bare `…/ui` 308s to `…/ui/` | writes |
 | `/plugins/snmp/api/*` (prefix kept) | PLUGIN.SNMP's switch engine by service name, `snmp:8140` (`APK_SNMP_UPSTREAM`); SNMP publishes no port (PLAN-3403.01) | writes |
-| `/plugins/snmp/ui`, `/plugins/snmp/ui/*` | a 302 to the NETWORK.Switch softapp (`/APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html`): the engine has no page since PLAN-3416.01 | — |
-| `/scan-api/(db_status\|get_peaks\|upload_peak).php`, and any `…/api/<same name>.php` | Scanalyzer's own php-fpm stack by FastCGI, `scan-api:9000` (`APK_SCAN_API_UPSTREAM`), root `/srv/scan-api`. The second spelling is the one the built app fetches beside its page; any other `.php` is web-static's 404 (PLAN-3424.01) | writes |
+| `/plugins/snmp/ui`, `/plugins/snmp/ui/*` | a 302 to the NETWORK.Switch softapp (`/APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html`): the engine has no page since PLAN-3416.01. Kept for old links while PLUGIN.SNMP's `incoming/api` still says `ui_path: /plugins/snmp/ui/` | — |
+| `/scan-api/<name>.php`, and any `…/api/<name>.php` | Scanalyzer's own php-fpm stack by FastCGI, `scan-api:9000` (`APK_SCAN_API_UPSTREAM`), root `/srv/scan-api`, **by prefix**: `<name>` is `[A-Za-z0-9_-]+` and scan-api decides which exist (an unknown one is its 404), so a new endpoint needs no edit here. The second spelling is the one the built app fetches beside its page (PLAN-3424.01) | writes |
 | `/api/tree.json`, `/api/grabbag` | `web-static:80` — the editor's snapshot files, not routes | — |
-| `/api/*` (legacy, unprefixed) | `os-api:8080` | writes |
+| `/api/*` (legacy, unprefixed) | `os-api:8080` — **deprecated**: every answer carries `Deprecation`, `Sunset: Sat, 01 May 2027` and `Link: </api/os/>; rel="successor-version"`, and is the only request in the access log (`docker logs Portal-Gateway 2>&1 \| grep legacy_api` lists the callers still to move). Removed on the Sunset date | writes |
 | everything else | `web-static:80` (`APK_STATIC_UPSTREAM`) — [WEB.Frontend-Assets](../WEB.Frontend-Assets/) | — |
 
 "Writes" means every method except `GET`, `HEAD` and `OPTIONS`, on any path. The default credential is a lock: until
 `APK_GATEWAY_PASSWORD_HASH` is set (user `APK_GATEWAY_USER`, default `apk`), every write answers **401**. Mint a hash
-with `docker run --rm caddy:2-alpine caddy hash-password`; in a compose `.env` write each `$` as `$$`.
+with `docker run --rm portal-gateway:local caddy hash-password`; in a compose `.env` write each `$` as `$$`.
 
 Every response of the shell's site carries `APK-Bus: /mqtt`, which is how the shell knows a broker is behind this
 origin (PLAN-3327.01). Every response of both sites carries `Origin-Agent-Cluster: ?1`.
@@ -60,7 +60,19 @@ docker compose -f PODS/POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.por
 On its own: `docker compose -f PODS/POD.THIN/WEB.Traffic-Router/Docker/docker-compose.yml up -d --build`.
 The bench launcher (`WEB.Frontend-Assets/SRC/launcher/launch.py`) starts the portal-broker file and, on host
 networking, passes this stack's `docker-compose.host.yml` after the broker's own overlay (`HOST_NET_OVERLAYS`). Then open `https://apk.local/` (FrontEnd) or `https://apk.local/APK:OS/` (the OS).
-There are no tests; `caddy validate` in the Dockerfile is the check.
+## Test
+
+```bash
+PODS/POD.THIN/WEB.Traffic-Router/SRC/tests/run.sh
+```
+
+The route contract: [`SRC/tests/routes.tsv`](SRC/tests/routes.tsv) lists (site, method, path, credential) → status,
+which upstream answers and the path it receives (or the redirect target). `run.sh` builds the image (so
+`caddy validate` runs too), starts it on a throwaway internal network beside one stub that answers as every
+upstream (`SRC/tests/stub.py`: HTTP, the relay's unix sockets and a minimal FastCGI responder), sends every row
+(`SRC/tests/check.py`) — including the 401 for every unauthenticated write — and checks that the access log holds
+the legacy `/api/*` hits and nothing else. It publishes no port and touches nothing of the bench's; all it starts is
+named `apk-route-test-<pid>-*` and removed on exit. A route changed in the Caddyfile needs its row here.
 
 ## 🏛 Philosophy
 

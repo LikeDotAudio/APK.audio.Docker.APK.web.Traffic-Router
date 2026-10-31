@@ -1,0 +1,70 @@
+# The gateway's route contract: (site, method, path) -> who answers, with what.
+# Run: PODS/POD.THIN/WEB.Traffic-Router/SRC/tests/run.sh   (columns: see check.py)
+# A route change in SRC/Caddyfile without a row here is an untested route.
+#
+# -- the static trees (catch-all) and the door: reads open, every write 401
+apk	GET	/	n	200	web-static	/
+apk	GET	/APK:OS/index.html	n	200	web-static	/APK:OS/index.html
+apk	HEAD	/FrontEnd/index.html	n	200	web-static	-
+apk	OPTIONS	/api/os/anything	n	200	os-api	/api/os/anything
+apk	POST	/APK:OS/index.html	n	401	-	-
+apk	DELETE	/APK:OS/index.html	n	401	-	-
+apk	POST	/APK:OS/index.html	y	200	web-static	/APK:OS/index.html
+# -- the Softapps tree's writable overlay (os-api), read back with fallback
+apk	PUT	/APK:Softapps/TIME/TIME.gantt/p.json	n	401	-	-
+apk	PUT	/APK:Softapps/TIME/TIME.gantt/p.json	y	200	os-api	/APK:Softapps/TIME/TIME.gantt/p.json
+apk	PUT	/Softapps/TIME/TIME.gantt/p.json	y	200	os-api	/Softapps/TIME/TIME.gantt/p.json
+apk	PUT	/APK%3ASoftapps/TIME/TIME.gantt/p.json	y	200	os-api	/APK%3ASoftapps/TIME/TIME.gantt/p.json
+apk	GET	/APK:Softapps/TIME/TIME.gantt/p.json	n	200	os-api	/APK:Softapps/TIME/TIME.gantt/p.json
+apk	GET	/Softapps/TIME/TIME.gantt/p.json	n	200	os-api	/APK:Softapps/TIME/TIME.gantt/p.json
+apk	GET	/APK:Softapps/TIME/TIME.gantt/unsaved.json	n	200	web-static	/APK:Softapps/TIME/TIME.gantt/unsaved.json
+apk	GET	/APK:Softapps/TIME/TIME.gantt/index.html	n	200	web-static	/APK:Softapps/TIME/TIME.gantt/index.html
+# -- the editor's API (frames.sock) and the OS's API
+apk	GET	/api/frames/tree	n	200	frames	/api/frames/tree
+apk	POST	/api/frames/save	n	401	-	-
+apk	POST	/api/frames/save	y	200	frames	/api/frames/save
+apk	GET	/api/os/tree	n	200	os-api	/api/os/tree
+apk	POST	/api/os/build	n	401	-	-
+apk	POST	/api/os/build	y	200	os-api	/api/os/build
+# -- the bus, and DockTor (never routed)
+apk	GET	/mqtt	n	200	broker	/mqtt	APK-Bus: /mqtt
+apk	GET	/manager/	n	404	-	-
+apk	GET	/manager	n	404	-	-
+# -- the node's plugin gateway (node.sock)
+apk	GET	/plugins	n	200	node	/plugins
+apk	GET	/plugins/aes67/config	n	200	node	/plugins/aes67/config
+apk	POST	/plugins/aes67/refresh	n	401	-	-
+apk	POST	/plugins/aes67/refresh	y	200	node	/plugins/aes67/refresh
+# -- a plugin's own page: /plugins/<token>/ui/ -> <token>.sock, prefix stripped
+apk	GET	/plugins/aes67/ui	n	308	-	/plugins/aes67/ui/
+apk	GET	/plugins/aes67/ui/	n	200	aes67	/
+apk	GET	/plugins/aes67/ui/config	n	200	aes67	/config
+apk	POST	/plugins/aes67/ui/api/senders	n	401	-	-
+apk	POST	/plugins/aes67/ui/api/senders	y	200	aes67	/api/senders
+apk	GET	/plugins/no-such-plugin/ui/	n	502	-	-
+# -- SNMP: the page is the NETWORK.Switch softapp; the engine's API keeps its prefix
+apk	GET	/plugins/snmp/ui	n	302	-	/APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html
+apk	GET	/plugins/snmp/ui/	n	302	-	/APK:Softapps/HARDWARE_AND_NETWORK/NETWORK.Switch/SWITCH/index.html
+apk	GET	/plugins/snmp/api/state	n	200	snmp	/plugins/snmp/api/state
+apk	POST	/plugins/snmp/api/set	n	401	-	-
+# -- Scanalyzer's scan-api (FastCGI), by prefix: scan-api decides which names exist
+apk	GET	/scan-api/get_peaks.php	n	200	scan-api	/get_peaks.php
+apk	GET	/scan-api/db_status.php	n	200	scan-api	/db_status.php
+apk	GET	/scan-api/a_new_endpoint.php	n	200	scan-api	/a_new_endpoint.php
+apk	GET	/APK:Softapps/SCAN/Web_Front/dist/api/get_peaks.php	n	200	scan-api	/get_peaks.php
+apk	POST	/scan-api/upload_peak.php	n	401	-	-
+apk	POST	/scan-api/upload_peak.php	y	200	scan-api	/upload_peak.php
+apk	GET	/scan-api/../etc/passwd.php	n	200	web-static	-
+# -- the editor's snapshots are files, and the legacy /api/* shim (deprecated)
+apk	GET	/api/tree.json	n	200	web-static	/api/tree.json
+apk	GET	/api/grabbag	n	200	web-static	/api/grabbag
+apk	GET	/api/poke	n	200	os-api	/api/poke	Sunset: Sat, 01 May 2027 00:00:00 GMT
+apk	GET	/api/netbox/config	n	200	os-api	/api/netbox/config	Deprecation: @1793318400
+apk	POST	/api/poke	n	401	-	-
+# -- the sound site: web-static and os-api only, same door
+sound	GET	/	n	200	web-static	/
+sound	GET	/api/os/sound-modules	n	200	os-api	/api/os/sound-modules
+sound	GET	/mqtt	n	200	web-static	/mqtt
+sound	GET	/api/frames/tree	n	200	web-static	/api/frames/tree
+sound	PUT	/APK:Softapps/TIME/TIME.gantt/p.json	y	200	web-static	/APK:Softapps/TIME/TIME.gantt/p.json
+sound	POST	/api/os/build	n	401	-	-

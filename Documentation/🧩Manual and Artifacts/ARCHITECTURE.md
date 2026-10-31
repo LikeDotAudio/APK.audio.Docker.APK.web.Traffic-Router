@@ -16,15 +16,16 @@ docker compose -f PODS/POD.THIN/WEB.Traffic-Router/Docker/docker-compose.yml up 
 Open `https://apk.local/` (FrontEnd) or `https://apk.local/APK:OS/`. Both names need to resolve to the host and the
 local CA (in the `apkaudio_gateway-data` volume) must be trusted by hand — `skip_install_trust` is set.
 
-Writes need the credential: mint a hash with `docker run --rm caddy:2-alpine caddy hash-password`, export
+Writes need the credential: mint a hash with `docker run --rm portal-gateway:local caddy hash-password`, export
 `APK_GATEWAY_PASSWORD_HASH` (and optionally `APK_GATEWAY_USER`, default `apk`).
 
 ## Files
 
 | File | Role |
 |---|---|
-| `SRC/Caddyfile` | everything: global options, five snippets, the `apk.local` site, the `apk-sound.local` site |
-| `Docker/Dockerfile` | `caddy:2-alpine` + `COPY SRC/Caddyfile` + `caddy validate` |
+| `SRC/Caddyfile` | everything: global options, six snippets (`plugin_pages` the sixth), the `apk.local` site, the `apk-sound.local` site |
+| `Docker/Dockerfile` | `caddy:2.11.4-alpine@sha256:…` (pinned by tag and digest) + `COPY SRC/Caddyfile` + `caddy validate` |
+| `SRC/tests/` | the route contract test: `routes.tsv` (the table), `run.sh` (build + throwaway network + check), `stub.py` (every upstream), `check.py` (the client) |
 | `Docker/docker-compose.yml` | service `gateway`, project `apk-audio`, port, pass-through env, two volumes |
 | `Docker/docker-compose.host.yml` | overlay for host networking: `extra_hosts` + `APK_MQTT_UPSTREAM=host.docker.internal:9001` |
 
@@ -33,13 +34,17 @@ Writes need the credential: mint a hash with `docker run --rm caddy:2-alpine cad
 1. **Global block** — `skip_install_trust`, `admin off`, `auto_https disable_redirects` (only 443 is published).
 2. **Snippets** — `bench_credentials` (user + hash), `local_site` (`tls internal`, compression,
    `Origin-Agent-Cluster: ?1`), `guard_writes` (a `@writes` matcher on method → `basic_auth`), `os_api`
-   (`/api/os/*` → `os-api:8080`), `web_static` (catch-all → `web-static:80`, imported last).
-3. **`apk.local`** — in order: GANTT `PUT` saves → os-api; GANTT project reads (`GET`/`HEAD` `*.json` in the folder) → os-api, 404 → web-static's baked copy; `/api/frames/*` → `unix//run/apk-frames/frames.sock`;
-   `os_api`; `APK-Bus` header and `/mqtt` → `broker:9001`; `/manager*` → 404 text; `/plugins*` → `node.sock`;
-   `/plugins/aes67/ui/*` → `aes67.sock`; `/plugins/snmp/api/*` → `snmp:8140`; `/plugins/snmp/ui*` → 302 to the
-   NETWORK.Switch softapp; Scanalyzer's three
-   `.php` names → `scan-api:9000` by FastCGI; `/api/tree.json`, `/api/grabbag` → web-static; legacy `/api/*` →
-   os-api; everything else → web-static.
+   (`/api/os/*` → `os-api:8080`), `web_static` (catch-all → `web-static:80`, imported last), `plugin_pages`
+   (`/plugins/<token>/ui/*` → the relay's `<token>.sock`, imported inside `/plugins*`).
+3. **`apk.local`** — an access log that skips everything but legacy `/api/*`; then, in order: the Softapps tree's
+   writable overlay (`PUT …Softapps/*` → os-api; `GET`/`HEAD` `…Softapps/**/*.json` → os-api first, web-static on
+   404 or when os-api is down — no softapp named); `/api/frames/*` → `unix//run/apk-frames/frames.sock`;
+   `os_api`; `APK-Bus` header and `/mqtt` → `broker:9001`; `/manager*` → 404 text; `/plugins*` → first the
+   `plugin_pages` snippet (`/plugins/<token>/ui/*` → `<token>.sock`, by prefix), else `node.sock`;
+   `/plugins/snmp/api/*` → `snmp:8140`; `/plugins/snmp/ui*` → 302 to the NETWORK.Switch softapp;
+   `/scan-api/<name>.php` and `…/api/<name>.php` → `scan-api:9000` by FastCGI, by prefix; `/api/tree.json`,
+   `/api/grabbag` → web-static; legacy `/api/*` → os-api with `Deprecation`/`Sunset` headers; everything else →
+   web-static.
 4. **`apk-sound.local`** — only `local_site`, `guard_writes`, `os_api`, `web_static`.
 
 ## Data flow
@@ -47,13 +52,13 @@ Writes need the credential: mint a hash with `docker run --rm caddy:2-alpine cad
 ```
 browser ──https:443──▶ Portal-Gateway ─┬─ os-api:8080          (WEB.OsApi)
                                        ├─ web-static:80        (WEB.Frontend-Assets)
-                                       ├─ broker:9001 /mqtt    (DATABUS.Broker.MQTT, Portal-Broker)
+                                       ├─ broker:9001 /mqtt    (DATABUS.Broker.MQTT, Broker-Mosquitto)
                                        ├─ scan-api:9000        (Scanalyzer php-fpm)
                                        ├─ snmp:8140            (PLUGIN.SNMP)
                                        └─ /run/apk-frames/*.sock ─▶ frames-relay (NODE.BareMetal)
                                               frames.sock → orchestrator 127.0.0.1:$APK_FRAMES_PORT
                                               node.sock   → supervisor :8100 (/plugins only)
-                                              aes67.sock  → PLUGIN.AES67 loopback
+                                              <token>.sock → a plugin's page (aes67.sock → PLUGIN.AES67 loopback)
 ```
 
 The relay sockets exist because a host firewall drops bridge → host connections; `APK_FRAMES_PORT` is read by the
