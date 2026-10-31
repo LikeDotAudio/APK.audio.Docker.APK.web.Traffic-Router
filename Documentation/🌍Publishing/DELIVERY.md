@@ -16,6 +16,7 @@
 - Changing a route means rebuilding and recreating the container (`admin off`).
 
 ## Delivered from the 2026-10-30 audit
+- **Remote renamed and first release tagged** — `APK.audio.Docker.APK.web.Gateway` → `APK.audio.Docker.APK.web.Traffic-Router` (redirect kept) and tag `v1.0.0`, 2026-10-31 with the owner's go-ahead.
 
 The gateway is the web tier's one published port in the THIN pod (`Portal-Gateway`, started with the portal broker's compose project `apk-audio`).
 

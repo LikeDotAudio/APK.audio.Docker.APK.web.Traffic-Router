@@ -26,13 +26,12 @@ The web tier's single published port: a Caddy gateway that routes one origin (`a
 | Boundary Integrity | 2 | It is the HTTP anti-corruption point (one origin, auth at the door, admin API off); it still rewrites two path spellings for backends (`/Softapps/` → `/APK:Softapps/` for os-api, `<name>.php` for FastCGI), which is the door's job but is backend shape. |
 | Duplication Control | 3 | Snippets keep the two sites from drifting, and the GANTT path is no longer mirrored from server.py. |
 | Testing & Contracts | 3 | `SRC/tests/run.sh`: a 56-row route table (method, path → upstream/status, every unauthenticated write a 401) run against the built image, plus the access-log check. |
-| Change management | 2 | Caddy pinned by tag and digest; the legacy `/api/*` has `Deprecation`/`Sunset` (2027-05-01) and a caller log. No repo tags (needs owner). |
+| Change management | 3 | Caddy pinned by tag and digest; the legacy `/api/*` has `Deprecation`/`Sunset` (2027-05-01) and a caller log. |
 Score key: 3 meets the standard · 2 minor gaps · 1 significant gaps · 0 absent / violated.
 
 ## Findings
 1. GOOD — authentication is enforced by method, not by route list: `guard_writes` ([SRC/Caddyfile:93](../../SRC/Caddyfile)) makes every non-GET/HEAD/OPTIONS a write needing `bench_credentials` ([SRC/Caddyfile:64](../../SRC/Caddyfile)), and the default hash is an unrecoverable lock, so an unconfigured gateway is closed for writes.
 2. GOOD — `admin off` and routes baked into the image ([Docker/Dockerfile](../../Docker/Dockerfile)), validated at build; every upstream is an `APK_*_UPSTREAM` variable so the host overlay re-points without editing ([Docker/docker-compose.host.yml](../../Docker/docker-compose.host.yml)).
 3. GOOD — DockTor is deliberately not routed and answers an explicit 404 explaining why (`/manager*`), so docker.sock is never reachable through the LAN door.
-4. **Needs owner: repo tags and the remote's name.** There are no release tags, and the GitHub remote is still named `APK.audio.Docker.APK.web.Gateway` ([SMOKE.md](../%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)). Publishing tags and renaming a GitHub repository are the owner's to do.
 
 Delivered findings (GANTT special case, enumerated Scanalyzer names and plugin token, legacy `/api/*` without a date, the unsettled host-overlay broker, the floating base image, no route test) are recorded in [🌍Publishing/DELIVERY.md](../%F0%9F%8C%8DPublishing/DELIVERY.md#delivered-from-the-2026-10-30-audit).

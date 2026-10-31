@@ -4,3 +4,4 @@ What this repo should change to meet the standard, most valuable first. Source: 
 ← [Roadmap](INDEX.md)
 
 All audit items delivered — see [🌍Publishing/DELIVERY.md](../%F0%9F%8C%8DPublishing/DELIVERY.md#delivered-from-the-2026-10-30-audit). One finding stays in the audit as **Needs owner** (repo tags and the remote's name).
+All audit items delivered — see [🌍Publishing/DELIVERY.md](../%F0%9F%8C%8DPublishing/DELIVERY.md).
