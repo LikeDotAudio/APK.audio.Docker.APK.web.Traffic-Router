@@ -40,6 +40,16 @@ apk	GET	/plugins	n	200	node	/plugins
 apk	GET	/plugins/aes67/config	n	200	node	/plugins/aes67/config
 apk	POST	/plugins/aes67/refresh	n	401	-	-
 apk	POST	/plugins/aes67/refresh	y	200	node	/plugins/aes67/refresh
+# -- the node's roster and status, read only (ROAD-3478); /agents/* never forwarded
+apk	GET	/agents	n	200	node	/agents
+apk	GET	/status	n	200	node	/status
+apk	HEAD	/status	n	200	node	-
+apk	POST	/agents	n	401	-	-
+apk	POST	/agents	y	405	-	-
+apk	POST	/status	y	405	-	-
+apk	GET	/agents/orchestrator	n	404	-	-
+apk	POST	/agents/orchestrator/restart	n	401	-	-
+apk	POST	/agents/orchestrator/restart	y	404	-	-
 # -- a plugin's own page: /plugins/<token>/ui/ -> <token>.sock, prefix stripped
 apk	GET	/plugins/aes67/ui	n	308	-	/plugins/aes67/ui/
 apk	GET	/plugins/aes67/ui/	n	200	aes67	/

@@ -15,6 +15,7 @@
 #     /mqtt           the portal broker (DATABUS.Broker.MQTT), WebSocket listener
 #     /manager/*      NOT routed: DockTor stays loopback-only (PLAN-3361.01)
 #     /plugins*       the node's plugin gateway on :8100, via the relay socket (PLAN-3404.01)
+#     /agents /status the same supervisor's roster and status, GET only (ROAD-3478)
 #     /plugins/<t>/ui/*  a plugin's own page, <t>.sock by prefix — AES67 (PLAN-3403.01)
 #     /scan-api/*     Scanalyzer's corpus API (scan-api, FastCGI), and the app's own …/api/<name>.php, by prefix (PLAN-3424.01)
 #     PUT/GET …Softapps/…  the tree's writable overlay: os-api first (GANTT saves today)
@@ -144,6 +145,16 @@
 		uri strip_prefix /plugins/{re.plugin_ui.1}/ui
 		reverse_proxy unix/{$APK_PLUGIN_UI_DIR:/run/apk-frames}/{re.plugin_ui.1}.sock
 	}
+}
+
+# ---- the node's roster, read only (ROAD-3478) -------------------------------
+# Imported inside `handle /agents` and `handle /status`: a read goes to the
+# supervisor through the relay socket, as /plugins does; anything else is a
+# 405 (a credentialed write has passed guard_writes and is still not sent).
+(node_roster_read) {
+	@roster_not_read not method GET HEAD
+	respond @roster_not_read "Read only through the gateway: GET." 405
+	reverse_proxy {$APK_NODE_UPSTREAM:unix//run/apk-frames/node.sock}
 }
 
 # ---- the shell's site ---------------------------------------------------------
@@ -281,6 +292,24 @@
 		handle {
 			reverse_proxy {$APK_NODE_UPSTREAM:unix//run/apk-frames/node.sock}
 		}
+	}
+
+	# ---- the node's roster: /agents and /status, READ ONLY (ROAD-3478) ------
+	# The same supervisor on :8100, through the same socket as /plugins: the
+	# roster agents (orchestrator, komand, …) with each one's `serving` word,
+	# read off its loopback telemetry — what the OS's Bare Metal window draws
+	# beside the plugins. EXACTLY these two paths, GET/HEAD only. A write to
+	# either is refused here (405, after guard_writes' 401), and /agents/* —
+	# `/agents/<id>/{start,stop,restart}`, unauthenticated restarts — is never
+	# forwarded, whatever the method or the credential.
+	handle /agents {
+		import node_roster_read
+	}
+	handle /status {
+		import node_roster_read
+	}
+	handle /agents/* {
+		respond "The supervisor's agent controls are not served through the gateway. Use 127.0.0.1:8100 on the bench itself." 404
 	}
 
 	# ---- a plugin's own page: the `plugin_pages` snippet, imported INSIDE
