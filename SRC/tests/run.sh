@@ -36,7 +36,7 @@ docker volume create "$ID-sock" >/dev/null
 
 docker run -d --name "$ID-stub" --network "$ID" \
     --network-alias os-api --network-alias web-static --network-alias broker \
-    --network-alias snmp --network-alias scan-api \
+    --network-alias snmp --network-alias scan-api --network-alias bim \
     -v "$ID-sock:/run/apk-frames" -v "$HERE:/t:ro" \
     "$PYTHON_IMAGE" python -I /t/stub.py >/dev/null
 

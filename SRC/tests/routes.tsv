@@ -75,6 +75,13 @@ apk	GET	/api/files/sample_conversion/j1/kick.aif	n	200	storage-portal	/api/files
 apk	PUT	/api/files/sample_conversion/j1/kick.aif	n	401	-	-
 apk	PUT	/api/files/sample_conversion/j1/kick.aif	y	200	storage-portal	/api/files/sample_conversion/j1/kick.aif
 sound	PUT	/api/files/sample_conversion/j1/kick.aif	y	200	web-static	/api/files/sample_conversion/j1/kick.aif
+# -- the BIM library (DATABASE.server.BIM): reads open, writes need the credential, path kept whole
+apk	GET	/api/bim/parts?q=core&limit=5	n	200	bim	/api/bim/parts?q=core&limit=5
+apk	GET	/api/bim/parts/qsc/core-110f.ifc	n	200	bim	/api/bim/parts/qsc/core-110f.ifc
+apk	PUT	/api/bim/parts/qsc/core-110f	n	401	-	-
+apk	PUT	/api/bim/parts/qsc/core-110f	y	200	bim	/api/bim/parts/qsc/core-110f
+apk	DELETE	/api/bim/parts/qsc/core-110f	n	401	-	-
+sound	GET	/api/bim/parts	n	200	web-static	/api/bim/parts
 # -- the editor's snapshots are files, and the legacy /api/* shim (deprecated)
 apk	GET	/api/tree.json	n	200	web-static	/api/tree.json
 apk	GET	/api/grabbag	n	200	web-static	/api/grabbag

@@ -20,6 +20,7 @@
 #     /scan-api/*     Scanalyzer's corpus API (scan-api, FastCGI), and the app's own …/api/<name>.php, by prefix (PLAN-3424.01)
 #     PUT/GET …Softapps/…  the tree's writable overlay: os-api first (GANTT saves today)
 #     /api/files/*    Storage-Portal's file store (SampleConversion's audio, by URL)
+#     /api/bim/*      the BIM library (DATABASE.server.BIM): one part per device model, reads open, writes guarded
 #     /api/*          legacy, unprefixed: os-api, deprecated, Sunset 2027-05-01
 # THE ROUTE CONTRACT IS TESTED: SRC/tests/routes.tsv is (method, path) → who
 # answers; SRC/tests/run.sh builds this image and sends every row through it.
@@ -173,7 +174,7 @@
 	@not_legacy_api {
 		not {
 			path /api/*
-			not path /api/os/* /api/frames/* /api/files/* /api/tree.json /api/grabbag
+			not path /api/os/* /api/frames/* /api/files/* /api/bim/* /api/tree.json /api/grabbag
 		}
 	}
 	log_skip @not_legacy_api
@@ -368,6 +369,17 @@
 	# shim and os-api 404'd it.
 	handle /api/files/* {
 		reverse_proxy {$APK_FILES_UPSTREAM:Storage-Portal:80}
+	}
+
+	# ---- the BIM library: DATABASE.server.BIM (POD.database) ----------------
+	# Every device type, one part per model — the catalogue PanelBuddy, the
+	# Device editor, BlockBuddy, the OS BIM window and the BIM Store all read.
+	# Path kept whole (the server answers under /api/bim/). Reads are open like
+	# every read here; a PUT or DELETE (an editor's save) needs the bench
+	# credential, which guard_writes has already asked for. Not on the sound
+	# site: nothing that makes sound needs a parts catalogue.
+	handle /api/bim/* {
+		reverse_proxy {$APK_BIM_UPSTREAM:bim:8150}
 	}
 
 	# ---- the editor's SNAPSHOTS: files under /api/, not routes --------------
