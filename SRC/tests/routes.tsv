@@ -75,6 +75,23 @@ apk	GET	/api/files/sample_conversion/j1/kick.aif	n	200	storage-portal	/api/files
 apk	PUT	/api/files/sample_conversion/j1/kick.aif	n	401	-	-
 apk	PUT	/api/files/sample_conversion/j1/kick.aif	y	200	storage-portal	/api/files/sample_conversion/j1/kick.aif
 sound	PUT	/api/files/sample_conversion/j1/kick.aif	y	200	web-static	/api/files/sample_conversion/j1/kick.aif
+apk	DELETE	/api/files/sample_conversion/j1/kick.aif	y	200	storage-portal	/api/files/sample_conversion/j1/kick.aif
+# -- its model archive (ROAD-3583): .ifc / .bcfzip versions and their listings, GET/HEAD/PUT only
+apk	GET	/api/files/ifc/	n	200	storage-portal	/api/files/ifc/
+apk	GET	/api/files/ifc/bench/	n	200	storage-portal	/api/files/ifc/bench/
+apk	GET	/api/files/ifc/bench/bench-20261106T120000Z.ifc	n	200	storage-portal	/api/files/ifc/bench/bench-20261106T120000Z.ifc
+apk	HEAD	/api/files/ifc/bench/bench-20261106T120000Z.ifc	n	200	storage-portal	-
+apk	PUT	/api/files/ifc/bench/bench-20261106T120000Z.ifc	n	401	-	-
+apk	PUT	/api/files/ifc/bench/bench-20261106T120000Z.ifc	y	200	storage-portal	/api/files/ifc/bench/bench-20261106T120000Z.ifc
+apk	DELETE	/api/files/ifc/bench/bench-20261106T120000Z.ifc	n	401	-	-
+apk	DELETE	/api/files/ifc/bench/bench-20261106T120000Z.ifc	y	405	-	-
+apk	POST	/api/files/ifc/bench/bench-20261106T120000Z.ifc	y	405	-	-
+apk	GET	/api/files/bcf/	n	200	storage-portal	/api/files/bcf/
+apk	GET	/api/files/bcf/bench/issues-20261106T120000Z.bcfzip	n	200	storage-portal	/api/files/bcf/bench/issues-20261106T120000Z.bcfzip
+apk	PUT	/api/files/bcf/bench/issues-20261106T120000Z.bcfzip	n	401	-	-
+apk	PUT	/api/files/bcf/bench/issues-20261106T120000Z.bcfzip	y	200	storage-portal	/api/files/bcf/bench/issues-20261106T120000Z.bcfzip
+apk	DELETE	/api/files/bcf/bench/issues-20261106T120000Z.bcfzip	y	405	-	-
+sound	GET	/api/files/ifc/	n	200	web-static	/api/files/ifc/
 # -- the BIM library (DATABASE.server.BIM): reads open, writes need the credential, path kept whole
 apk	GET	/api/bim/parts?q=core&limit=5	n	200	bim	/api/bim/parts?q=core&limit=5
 apk	GET	/api/bim/parts/qsc/core-110f.ifc	n	200	bim	/api/bim/parts/qsc/core-110f.ifc
