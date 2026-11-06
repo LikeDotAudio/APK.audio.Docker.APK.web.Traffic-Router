@@ -82,6 +82,14 @@ apk	PUT	/api/bim/parts/qsc/core-110f	n	401	-	-
 apk	PUT	/api/bim/parts/qsc/core-110f	y	200	bim	/api/bim/parts/qsc/core-110f
 apk	DELETE	/api/bim/parts/qsc/core-110f	n	401	-	-
 sound	GET	/api/bim/parts	n	200	web-static	/api/bim/parts
+# -- the BIM library app (:8160) through the gateway, read only (ROAD-3578)
+apk	GET	/library/	n	200	bim-library	/library/
+apk	GET	/library	n	200	bim-library	/library
+apk	GET	/library/apk-bim-lenses.js	n	200	bim-library	/library/apk-bim-lenses.js
+apk	GET	/library/ws	n	200	bim-library	/library/ws
+apk	PUT	/library/anything	n	401	-	-
+apk	PUT	/library/anything	y	405	-	-
+sound	GET	/library/	n	200	web-static	/library/
 # -- the editor's snapshots are files, and the legacy /api/* shim (deprecated)
 apk	GET	/api/tree.json	n	200	web-static	/api/tree.json
 apk	GET	/api/grabbag	n	200	web-static	/api/grabbag

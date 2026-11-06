@@ -20,7 +20,9 @@ from http.server import BaseHTTPRequestHandler
 TCP = {'os-api': 8080, 'web-static': 80, 'broker': 9001, 'snmp': 8140,
        # Storage-Portal is :80 in production; the test re-points it here
        # (APK_FILES_UPSTREAM) so it is told apart from web-static.
-       'storage-portal': 8081, 'bim': 8150}
+       'storage-portal': 8081, 'bim': 8150,
+       # the BIM library app's own port (DATABASE.server.BIM :8160), same container
+       'bim-library': 8160}
 SOCKETS = {'frames': 'frames.sock', 'node': 'node.sock', 'aes67': 'aes67.sock'}
 SOCKET_DIR = '/run/apk-frames'
 FASTCGI_PORT = 9000

@@ -21,6 +21,7 @@
 #     PUT/GET …Softapps/…  the tree's writable overlay: os-api first (GANTT saves today)
 #     /api/files/*    Storage-Portal's file store (SampleConversion's audio, by URL)
 #     /api/bim/*      the BIM library (DATABASE.server.BIM): one part per device model, reads open, writes guarded
+#     /library[/*]    the BIM library app and its socket (DATABASE.server.BIM :8160), GET only (ROAD-3578)
 #     /api/*          legacy, unprefixed: os-api, deprecated, Sunset 2027-05-01
 # THE ROUTE CONTRACT IS TESTED: SRC/tests/routes.tsv is (method, path) → who
 # answers; SRC/tests/run.sh builds this image and sends every row through it.
@@ -380,6 +381,22 @@
 	# site: nothing that makes sound needs a parts catalogue.
 	handle /api/bim/* {
 		reverse_proxy {$APK_BIM_UPSTREAM:bim:8150}
+	}
+
+	# ---- the BIM library APP: DATABASE.server.BIM's :8160, read only (ROAD-3578) --
+	# The app (its page, files and WebSocket /library/ws) is published on its own
+	# plain-http port 8160 — the owner's own port, kept. An https page (this site)
+	# cannot frame or probe http://<host>:8160 (mixed content), so the OS and the
+	# CAD fell back to the published snapshot here. The same app is routed here,
+	# GET only, upgraded to wss by Caddy as it comes: from this origin it reads
+	# /api/bim (above, 8150) and its socket is wss://apk.local/library/ws. The
+	# app has no write route at all; anything but a read is refused here too.
+	# Not on the sound site, like /api/bim.
+	@bim_library path /library /library/*
+	handle @bim_library {
+		@bim_library_not_read not method GET HEAD
+		respond @bim_library_not_read "Read only through the gateway: GET." 405
+		reverse_proxy {$APK_BIM_LIBRARY_UPSTREAM:bim:8160}
 	}
 
 	# ---- the editor's SNAPSHOTS: files under /api/, not routes --------------
