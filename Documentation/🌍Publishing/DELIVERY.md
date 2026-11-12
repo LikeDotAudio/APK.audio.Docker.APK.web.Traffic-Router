@@ -15,6 +15,15 @@
 - The password hash is set by hand in the environment; nothing provisions it.
 - Changing a route means rebuilding and recreating the container (`admin off`).
 
+## Delivered 2026-11-04 – 2026-11-06
+
+From this repository's own commits (the commit message is the record):
+
+- feat(gateway): route /api/bim/* to the BIM library (DATABASE.server.BIM) (`cbc0ac4`)
+- docs(gateway): the /api/bim route (`4b5766a`)
+- ROAD-3578: the BIM library app through the gateway, read only — /library[/*] and its wss socket (`db6e2ab`)
+- ROAD-3583: the model archive through the gateway — /api/files/ifc/* and /api/files/bcf/* to Storage-Portal, GET/HEAD/PUT only (405 otherwise), 256 MiB body; 16 route rows (`efbea9f`)
+
 ## Delivered from the 2026-10-30 audit
 - **Remote renamed and first release tagged** — `APK.audio.Docker.APK.web.Gateway` → `APK.audio.Docker.APK.web.Traffic-Router` (redirect kept) and tag `v1.0.0`, 2026-10-31 with the owner's go-ahead.
 
