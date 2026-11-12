@@ -4,13 +4,13 @@ Is `WEB.Traffic-Router` deployed? Written by `.apk.scripts/smoke.py` from the mo
 
 ← [Wiki home](../README.md)
 
-**✅ PASS** — 2/2 checks, since 2026-10-30 12:51 EDT
+**✅ PASS** — 2/2 checks, since 2026-11-12 00:15 EST
 
 | Check | Target | Result | Detail |
 |---|---|---|---|
-| pushed | [APK.audio.Docker.APK.web.Gateway](https://github.com/LikeDotAudio/APK.audio.Docker.APK.web.Gateway.git) | ✅ | HEAD is on origin |
+| pushed | [APK.audio.Docker.APK.web.Traffic-Router](https://github.com/LikeDotAudio/APK.audio.Docker.APK.web.Traffic-Router.git) | ✅ | HEAD is on origin |
 | container | `Portal-Gateway` | ✅ | running |
 
 Re-run: `python3 .apk.scripts/smoke.py PODS/POD.THIN/WEB.Traffic-Router`
 
-<!-- smoke:sig 668b3e1bb07d since 2026-10-30 12:51 EDT -->
+<!-- smoke:sig 0d42e9892836 since 2026-11-12 00:15 EST -->
