@@ -67,3 +67,40 @@ JSON on stderr. Only legacy `/api/*` requests are logged, with `legacy_api: true
 ## Host network overlay
 
 `Docker/docker-compose.host.yml` adds `host.docker.internal:host-gateway` and sets `APK_MQTT_UPSTREAM=host.docker.internal:9001`.
+
+## Response headers
+
+| Header | Value | Kept at |
+|---|---|---|
+| `Origin-Agent-Cluster` | `?1`, every response of both sites | `SRC/Caddyfile:95` |
+| `APK-Bus` | `/mqtt`, every response of the shell site only | `SRC/Caddyfile:266` |
+| `Deprecation`, `Sunset`, `Link` | `@1793318400`, `Sat, 01 May 2027 00:00:00 GMT`, `</api/os/>; rel="successor-version"` on legacy `/api/*` | `SRC/Caddyfile:454` |
+| Content encoding | `zstd` or `gzip` | `SRC/Caddyfile:94` |
+
+## Upstream behaviour
+
+| Contract | Value | Kept at |
+|---|---|---|
+| Overlay read fallback | `lb_policy first`, try 2 s, fail 10 s, a 404 from os-api goes to web-static | `SRC/Caddyfile:214` |
+| Overlay path rewrite | `/Softapps/x.json` and `/APK:Softapps/x.json` are sent as `/APK:Softapps/x.json` | `SRC/Caddyfile:210` |
+| Scan API FastCGI | `.php` name `[A-Za-z0-9_-]+`, root `/srv/scan-api`, read timeout 300 s | `SRC/Caddyfile:346` |
+| Plugin page token | `[a-z0-9_-]+`; a token with no socket gives 502 | `SRC/Caddyfile:146` |
+| Admin API and redirect listener | `admin off`, `auto_https disable_redirects`, `skip_install_trust` | `SRC/Caddyfile:60` |
+| Compose restart and image pin | `unless-stopped`; `caddy:2.11.4-alpine` pinned by digest; build runs `caddy validate`; `EXPOSE 443` | `Docker/docker-compose.yml`, `Docker/Dockerfile` |
+
+## Route test
+
+| Contract | Value | Kept at |
+|---|---|---|
+| Command | `SRC/tests/run.sh`; needs Docker; exit 0 = all rows pass | `SRC/tests/run.sh:1` |
+| `APK_ROUTE_TEST_PYTHON` | Python image, default `python:3.12-slim` | `SRC/tests/run.sh:17` |
+| `routes.tsv` row | Tab columns: site (`apk`/`sound`), method, path, auth (`y`/`n`), status, upstream, seen path or `Location` (`-` = not checked), optional `Header: value` | `SRC/tests/check.py:3` |
+| Test credential | user `apk`, a throwaway test password | `SRC/tests/check.py:20` |
+| Stub answer | Header `X-Stub-Upstream: <name>`, JSON `{upstream, method, path}`; the FastCGI answer adds `script` | `SRC/tests/stub.py:3` |
+| Stub ports | os-api 8080, web-static 80, broker 9001, snmp 8140, storage-portal 8081, bim 8150 and 8160, FastCGI 9000, sockets `frames.sock`, `node.sock`, `aes67.sock` | `SRC/tests/stub.py:20` |
+
+The test does not pass `APK_BIM_UPSTREAM`; the stub answers the default name `bim`.
+
+## Audit coverage
+
+Read in full: `SRC/Caddyfile`, `SRC/tests/check.py`, `SRC/tests/run.sh`, `SRC/tests/stub.py`, `SRC/tests/routes.tsv`, `Docker/Dockerfile`, `Docker/docker-compose.yml`, `Docker/docker-compose.host.yml`, `.gitignore`, `README.md`. No first-party source file was left unread.
