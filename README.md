@@ -4,6 +4,7 @@ The web tier's front door: Caddy on one published port (`Portal-Gateway`, image 
 It gives the editor, the OS and the bus **one origin**, so no page guesses which server it is talking to.
 DockTor is deliberately *not* behind it.
 The wiki — principles, architecture, delivery — is in [Documentation/](Documentation/README.md).
+[Manual](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/MANUAL.md) · [Contracts](Documentation/%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md) · [Character](Documentation/%F0%9F%8F%9BPhilosophy/CHARACTER.md) · [Ideas](Documentation/%F0%9F%92%A1Notes%20and%20Ideas/DEVELOPMENT-IDEAS.md)
 
 | Path | Upstream | Auth |
 |---|---|---|

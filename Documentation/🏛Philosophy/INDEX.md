@@ -7,5 +7,6 @@ The principles this code keeps, each pointed at the code that keeps it.
 <!-- wiki:index -->
 | Page | What |
 |---|---|
+| [CHARACTER.md](CHARACTER.md) | Character — WEB.Traffic-Router |
 | [PRINCIPLES.md](PRINCIPLES.md) | Principles — WEB.Traffic-Router |
 <!-- /wiki:index -->
